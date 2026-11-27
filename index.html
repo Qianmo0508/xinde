@@ -1,0 +1,4416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f2f3f7">
+<title>寒潮预警</title>
+<style>
+/* ============================================================
+   设计 Token
+   ============================================================ */
+:root{
+  --c-bg:#eef0f5;
+  --c-bg-2:#ffffff;
+  --c-card:#ffffff;
+  --c-card-2:#f6f7fa;
+  --c-text:#0b0c10;
+  --c-text-2:#6b7280;
+  --c-text-3:#9ca3af;
+  --c-line:rgba(0,0,0,.08);
+  --c-accent:#2f6bff;
+  --c-accent-soft:rgba(47,107,255,.12);
+  --c-danger:#e5484d;
+  --c-warn:#f5a524;
+  --c-green:#19a974;
+  --c-bubble-me:#2f6bff;
+  --c-bubble-me-text:#ffffff;
+  --c-bubble-them:#ffffff;
+  --c-bubble-them-text:#0b0c10;
+  --c-scrim:rgba(0,0,0,.42);
+
+  --r-s:8px; --r-m:12px; --r-l:18px; --r-xl:26px;
+  --sh-1:0 1px 2px rgba(0,0,0,.06);
+  --sh-2:0 8px 24px rgba(0,0,0,.12);
+  --sh-3:0 24px 64px rgba(0,0,0,.30);
+
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --fs-xs:11px; --fs-s:13px; --fs-m:15px; --fs-l:17px; --fs-xl:22px; --fs-xxl:36px;
+
+  --z-base:1; --z-nav:50; --z-sheet:200; --z-guide:300; --z-banner:400;
+  --z-choice:600; --z-toast:800; --z-modal:900;
+
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --dur:180ms;
+
+  --sb-h:42px;
+  --hb-h:20px;
+}
+html[data-theme="dark"]{
+  --c-bg:#0b0c10;
+  --c-bg-2:#111318;
+  --c-card:#171a20;
+  --c-card-2:#1e222a;
+  --c-text:#f2f4f8;
+  --c-text-2:#9aa3b2;
+  --c-text-3:#6b7280;
+  --c-line:rgba(255,255,255,.10);
+  --c-accent-soft:rgba(90,140,255,.18);
+  --c-bubble-them:#20242c;
+  --c-bubble-them-text:#f2f4f8;
+  --c-scrim:rgba(0,0,0,.6);
+  --sh-1:0 1px 2px rgba(0,0,0,.5);
+  --sh-2:0 8px 24px rgba(0,0,0,.55);
+  --sh-3:0 24px 64px rgba(0,0,0,.75);
+}
+
+/* ============================================================
+   基础
+   ============================================================ */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;height:100%;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  background:var(--c-bg);
+  color:var(--c-text);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+  font-size:var(--fs-m);
+}
+@media (min-width:521px){ body{ background:#000; } }
+
+button{font-family:inherit;font-size:inherit;color:inherit;}
+input{font-family:inherit;}
+
+#app{
+  position:relative;
+  width:100%;
+  max-width:520px;
+  margin:0 auto;
+  height:100vh;
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  background:var(--c-bg);
+  overflow:hidden;
+  isolation:isolate;
+}
+
+/* 状态栏 */
+#statusbar{
+  flex:0 0 auto;
+  height:calc(var(--sb-h) + env(safe-area-inset-top));
+  padding:env(safe-area-inset-top) var(--sp-5) 0;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font-size:var(--fs-s);
+  font-weight:600;
+  letter-spacing:.02em;
+  position:relative;
+  z-index:var(--z-nav);
+  user-select:none;
+  color:var(--c-text);
+  transition:color var(--dur) var(--ease);
+}
+body[data-screen="boot"] #statusbar{ color:#e8e8e8; }
+#statusbar .sb-left{ flex:0 0 auto; font-variant-numeric:tabular-nums; }
+#statusbar .sb-right{ flex:0 0 auto; display:flex; align-items:center; gap:5px; }
+#statusbar svg{ display:block; }
+.sb-battery{ position:relative; width:22px; height:11px; border:1.4px solid currentColor; border-radius:3px; opacity:.9; }
+.sb-battery::after{ content:""; position:absolute; right:-3.5px; top:3px; width:2px; height:5px; background:currentColor; border-radius:0 1px 1px 0; opacity:.6;}
+.sb-battery i{ position:absolute; left:1px; top:1px; bottom:1px; width:70%; background:currentColor; border-radius:1px; display:block;}
+.sb-bars{ display:flex; align-items:flex-end; gap:1.5px; height:11px; }
+.sb-bars b{ display:block; width:2.5px; background:currentColor; border-radius:1px; opacity:.95;}
+.sb-bars b:nth-child(1){height:4px} .sb-bars b:nth-child(2){height:6px} .sb-bars b:nth-child(3){height:8px} .sb-bars b:nth-child(4){height:11px}
+
+/* 视口 */
+#viewport{ flex:1 1 auto; position:relative; overflow:hidden; min-height:0; }
+
+/* Home 指示条 */
+#homebar{
+  flex:0 0 auto;
+  height:calc(var(--hb-h) + env(safe-area-inset-bottom));
+  padding-bottom:env(safe-area-inset-bottom);
+  display:flex; align-items:center; justify-content:center;
+  background:transparent;
+  z-index:var(--z-nav);
+}
+#homebar .indicator{
+  width:118px; height:5px; border-radius:3px;
+  background:var(--c-text); opacity:.22;
+  transition:opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+#homebar:active .indicator{ opacity:.4; transform:scale(.94); }
+body[data-screen="boot"] #homebar .indicator{ background:#fff; opacity:.2; }
+
+/* 页面 */
+.page{
+  position:absolute; inset:0;
+  display:flex; flex-direction:column;
+  background:var(--c-bg);
+  min-width:0;
+  animation:pageIn var(--dur) var(--ease);
+}
+@keyframes pageIn{
+  from{ opacity:.4; transform:translate3d(18px,0,0); }
+  to{ opacity:1; transform:translate3d(0,0,0); }
+}
+.page-body{
+  flex:1 1 auto;
+  overflow-y:auto;
+  overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  padding-bottom:var(--sp-4);
+  min-height:0;
+  scrollbar-width:none;
+}
+.page-body::-webkit-scrollbar{ display:none; }
+
+/* 导航栏 */
+.navbar{
+  flex:0 0 auto;
+  min-height:48px;
+  display:flex; align-items:center;
+  gap:var(--sp-1);
+  padding:0 var(--sp-2);
+  border-bottom:1px solid var(--c-line);
+  background:var(--c-bg-2);
+  position:relative;
+  z-index:2;
+}
+.navbar .nav-title{
+  flex:1 1 auto; min-width:0;
+  font-size:var(--fs-l); font-weight:600; text-align:center;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  padding:0 var(--sp-1);
+}
+.nav-side{ flex:0 0 56px; display:flex; align-items:center; }
+.nav-side.right{ justify-content:flex-end; }
+.nav-btn{
+  min-width:44px; height:44px;
+  display:flex; align-items:center; justify-content:center;
+  border:none; background:none; cursor:pointer;
+  color:var(--c-accent); font-size:var(--fs-m);
+  border-radius:var(--r-m);
+  transition:transform var(--dur) var(--ease), background var(--dur) var(--ease);
+  padding:0 var(--sp-2);
+  white-space:nowrap;
+}
+.nav-btn:active{ transform:scale(.94); background:var(--c-accent-soft); }
+.nav-btn.chev{ font-size:26px; font-weight:300; line-height:1; }
+
+/* 通用 */
+.sec-title{
+  font-size:var(--fs-xs); color:var(--c-text-2);
+  padding:var(--sp-4) var(--sp-4) var(--sp-2);
+  letter-spacing:.06em; font-weight:600;
+}
+.card{
+  background:var(--c-card);
+  border-radius:var(--r-l);
+  box-shadow:var(--sh-1);
+  margin:0 var(--sp-3) var(--sp-3);
+  overflow:hidden;
+}
+.row{
+  display:flex; align-items:center; gap:var(--sp-3);
+  padding:var(--sp-3) var(--sp-4);
+  min-height:52px;
+  border-bottom:1px solid var(--c-line);
+  cursor:pointer;
+  min-width:0;
+  transition:background var(--dur) var(--ease);
+}
+.row:last-child{ border-bottom:none; }
+.row:active{ background:var(--c-card-2); }
+.row .r-main{ flex:1 1 auto; min-width:0; }
+.row .r-title{
+  font-size:var(--fs-m); font-weight:500;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.row .r-sub{
+  font-size:var(--fs-s); color:var(--c-text-2);
+  margin-top:2px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.row .r-right{
+  flex:0 0 auto; font-size:var(--fs-s); color:var(--c-text-3);
+  display:flex; align-items:center; gap:var(--sp-2);
+  max-width:45%; min-width:0;
+}
+.row .r-right span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.chev-r{ color:var(--c-text-3); font-size:18px; flex:0 0 auto; }
+
+.avatar{
+  flex:0 0 auto;
+  width:44px; height:44px;
+  border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:22px;
+  background:var(--c-card-2);
+  overflow:hidden;
+}
+.avatar.round{ border-radius:50%; }
+
+.badge{
+  display:inline-block;
+  background:var(--c-danger); color:#fff;
+  font-size:10px; font-weight:700;
+  min-width:17px; height:17px; line-height:17px;
+  border-radius:9px; padding:0 5px; text-align:center;
+}
+.dot-red{
+  width:9px;height:9px;border-radius:50%;background:var(--c-danger);flex:0 0 auto;
+}
+.tag{
+  display:inline-block; font-size:10px; font-weight:700;
+  padding:2px 6px; border-radius:6px;
+  background:var(--c-accent-soft); color:var(--c-accent);
+  white-space:nowrap;
+}
+.tag.hot{ background:rgba(229,72,77,.14); color:var(--c-danger); }
+.tag.gray{ background:var(--c-card-2); color:var(--c-text-2); }
+
+.empty{
+  padding:var(--sp-6) var(--sp-4);
+  text-align:center; color:var(--c-text-3); font-size:var(--fs-s);
+}
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center;
+  gap:var(--sp-2);
+  min-height:44px; padding:0 var(--sp-5);
+  border-radius:var(--r-m);
+  border:none; cursor:pointer;
+  background:var(--c-accent); color:#fff;
+  font-size:var(--fs-m); font-weight:600;
+  transition:transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+  position:relative; overflow:hidden;
+  max-width:100%;
+}
+.btn:active{ transform:scale(.96); }
+.btn.ghost{ background:var(--c-card-2); color:var(--c-text); }
+.btn.danger{ background:var(--c-danger); }
+.btn.sm{ min-height:36px; padding:0 var(--sp-4); font-size:var(--fs-s); }
+.btn.block{ width:100%; }
+.btn[disabled]{ opacity:.4; pointer-events:none; }
+
+/* ============================================================
+   桌面
+   ============================================================ */
+.home-page{ background:linear-gradient(170deg,var(--c-bg) 0%,var(--c-bg) 55%,var(--c-card-2) 100%); }
+.home-widget{
+  margin:var(--sp-3) var(--sp-4) var(--sp-2);
+  padding:var(--sp-4);
+  border-radius:var(--r-xl);
+  background:var(--c-card);
+  box-shadow:var(--sh-1);
+  display:flex; align-items:center; gap:var(--sp-4);
+  min-width:0;
+}
+.home-widget .w-time{ font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.02em;}
+.home-widget .w-date{ font-size:var(--fs-xs); color:var(--c-text-2); margin-top:2px;}
+.home-widget .w-right{ flex:1 1 auto; min-width:0; text-align:right; }
+.home-widget .w-temp{ font-size:var(--fs-xl); font-weight:600; }
+.home-widget .w-desc{ font-size:var(--fs-xs); color:var(--c-text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+.home-pages{
+  flex:1 1 auto;
+  display:flex;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scroll-snap-type:x mandatory;
+  scrollbar-width:none;
+  min-height:0;
+}
+.home-pages::-webkit-scrollbar{ display:none; }
+.home-grid{
+  flex:0 0 100%;
+  scroll-snap-align:center;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  grid-auto-rows:min-content;
+  gap:var(--sp-3) var(--sp-1);
+  padding:var(--sp-2) var(--sp-3);
+  align-content:start;
+  min-width:0;
+}
+.app-item{
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  padding:var(--sp-1) 0;
+  cursor:pointer;
+  border:none; background:none;
+  min-width:0; width:100%;
+  transition:transform var(--dur) var(--ease);
+}
+.app-item:active{ transform:scale(.94); }
+.app-icon{
+  width:52px; height:52px;
+  border-radius:15px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:26px;
+  background:var(--c-card);
+  box-shadow:var(--sh-1);
+  position:relative;
+  transition:transform var(--dur) var(--ease);
+}
+.app-icon .badge{
+  position:absolute; top:-3px; right:-3px;
+  border:2px solid var(--c-bg);
+  box-sizing:content-box;
+}
+.app-name{
+  font-size:10.5px; color:var(--c-text);
+  max-width:100%;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  text-align:center;
+  line-height:1.2;
+  opacity:.85;
+}
+body.jiggle .app-icon{ animation:jiggle .4s infinite alternate ease-in-out; }
+@keyframes jiggle{ from{transform:rotate(-1.6deg) scale(.99)} to{transform:rotate(1.6deg) scale(.99)} }
+
+.page-dots{
+  display:flex; justify-content:center; gap:6px;
+  padding:var(--sp-2) 0;
+  flex:0 0 auto;
+}
+.page-dots i{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--c-text); opacity:.2;
+  transition:opacity var(--dur) var(--ease);
+}
+.page-dots i.on{ opacity:.7; }
+
+.dock{
+  flex:0 0 auto;
+  margin:0 var(--sp-4) var(--sp-2);
+  padding:var(--sp-2) var(--sp-2);
+  border-radius:var(--r-xl);
+  background:rgba(255,255,255,.55);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  box-shadow:var(--sh-1);
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:var(--sp-1);
+}
+html[data-theme="dark"] .dock{ background:rgba(30,34,42,.6); }
+.dock .app-item .app-name{ display:none; }
+
+/* 搜索栏 */
+.home-search{
+  flex:0 0 auto;
+  margin:var(--sp-2) var(--sp-4);
+  height:38px;
+  display:flex; align-items:center; gap:var(--sp-2);
+  padding:0 var(--sp-3);
+  border-radius:var(--r-m);
+  background:rgba(120,120,128,.14);
+  color:var(--c-text-2);
+  font-size:var(--fs-s);
+  cursor:pointer;
+}
+.home-search:active{ background:rgba(120,120,128,.22); }
+
+/* ============================================================
+   锁屏
+   ============================================================ */
+.lock-page{
+  background:linear-gradient(180deg,#1a1f2c 0%,#0b0c10 60%,#05060a 100%);
+  color:#fff;
+  align-items:center;
+  justify-content:flex-start;
+  padding:var(--sp-6) var(--sp-5);
+  overflow:hidden;
+}
+.lock-top{ text-align:center; margin-top:6vh; width:100%; }
+.lock-time{
+  font-size:64px; font-weight:200; letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;
+  line-height:1;
+  text-shadow:0 6px 30px rgba(0,0,0,.6);
+}
+.lock-date{ font-size:var(--fs-m); opacity:.7; margin-top:var(--sp-2); }
+.lock-handwrite{
+  margin-top:var(--sp-6);
+  width:100%;
+  text-align:center;
+  font-family:"Segoe Script","Bradley Hand","Snell Roundhand",cursive,"PingFang SC";
+  font-size:var(--fs-l);
+  line-height:1.9;
+  color:rgba(255,255,255,.86);
+  text-shadow:0 2px 14px rgba(120,180,255,.28);
+  animation:handFade 3s ease-in-out infinite alternate;
+}
+.lock-handwrite p{ margin:0; }
+@keyframes handFade{ from{opacity:.62} to{opacity:.95} }
+.lock-notifs{
+  margin-top:var(--sp-5);
+  width:100%;
+  display:flex; flex-direction:column; gap:var(--sp-2);
+  max-height:30vh; overflow-y:auto; scrollbar-width:none;
+}
+.lock-notifs::-webkit-scrollbar{ display:none; }
+.lock-notif{
+  background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.1);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-radius:var(--r-m);
+  padding:var(--sp-2) var(--sp-3);
+  cursor:pointer;
+  text-align:left;
+  min-width:0;
+  animation:notifIn .28s var(--ease);
+}
+.lock-notif:active{ background:rgba(255,255,255,.2); }
+.lock-notif .ln-title{ font-size:var(--fs-s); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.lock-notif .ln-detail{ font-size:var(--fs-xs); opacity:.72; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+@keyframes notifIn{ from{opacity:0; transform:translateY(-8px)} to{opacity:1; transform:none} }
+
+.lock-bottom{ margin-top:auto; padding-bottom:var(--sp-4); width:100%; text-align:center; }
+.lock-hint{ font-size:var(--fs-s); opacity:.55; animation:breathe 2.2s ease-in-out infinite; }
+@keyframes breathe{ 0%,100%{opacity:.35} 50%{opacity:.8} }
+
+/* 密码层 */
+.pin-layer{
+  position:absolute; inset:0;
+  background:rgba(6,8,14,.86);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:var(--sp-5);
+  padding:var(--sp-5);
+  z-index:10;
+  animation:pageIn .2s var(--ease);
+}
+.pin-dots{ display:flex; gap:var(--sp-4); }
+.pin-dots i{
+  width:14px;height:14px;border-radius:50%;
+  border:1.6px solid rgba(255,255,255,.6);
+  transition:all var(--dur) var(--ease);
+}
+.pin-dots i.on{ background:#fff; border-color:#fff; }
+.pin-dots.shake{ animation:shake .4s; }
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-9px)} 40%{transform:translateX(9px)}
+  60%{transform:translateX(-6px)} 80%{transform:translateX(6px)}
+}
+.pin-keys{
+  display:grid; grid-template-columns:repeat(3,72px);
+  gap:var(--sp-3);
+}
+.pin-key{
+  width:72px; height:72px; border-radius:50%;
+  border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.08);
+  color:#fff; font-size:26px; font-weight:300;
+  cursor:pointer;
+  transition:transform var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.pin-key:active{ transform:scale(.92); background:rgba(255,255,255,.22); }
+.pin-key.ghost{ background:transparent; border:none; font-size:var(--fs-s); }
+.pin-msg{ font-size:var(--fs-s); color:rgba(255,255,255,.6); min-height:20px; }
+
+/* ============================================================
+   开场
+   ============================================================ */
+.page.boot{
+  background:#000; color:#e9e9ea;
+  justify-content:center;
+  padding:var(--sp-6) var(--sp-6);
+  cursor:pointer;
+}
+.boot-inner{ width:100%; max-width:100%; }
+.boot-line{
+  font-size:15px; line-height:2;
+  margin:0 0 var(--sp-5);
+  letter-spacing:.02em;
+  opacity:.9;
+  animation:pageIn .4s var(--ease);
+  overflow-wrap:anywhere;
+  min-width:0;
+}
+.boot-line.current{ color:#fff; }
+.boot-hint{
+  font-size:12px; color:rgba(255,255,255,.35);
+  margin-top:var(--sp-5); text-align:center;
+  animation:breathe 2s ease-in-out infinite;
+}
+.boot-skip{
+  position:absolute; right:var(--sp-4); bottom:var(--sp-5);
+  font-size:12px; color:rgba(255,255,255,.45);
+  border:1px solid rgba(255,255,255,.2);
+  background:transparent; border-radius:20px;
+  padding:6px 14px; cursor:pointer;
+}
+
+/* ============================================================
+   聊天
+   ============================================================ */
+.chat-body{
+  padding:var(--sp-3) var(--sp-3) var(--sp-4);
+  display:flex; flex-direction:column; gap:var(--sp-2);
+}
+.msg-time-sep{
+  text-align:center; font-size:var(--fs-xs);
+  color:var(--c-text-3); padding:var(--sp-2) 0;
+}
+.msg-sys{
+  align-self:center;
+  font-size:var(--fs-xs);
+  color:var(--c-text-2);
+  background:var(--c-card-2);
+  border-radius:10px;
+  padding:4px 10px;
+  max-width:88%;
+  text-align:center;
+  overflow-wrap:anywhere;
+  min-width:0;
+}
+.msg{
+  display:flex; gap:var(--sp-2);
+  max-width:100%;
+  align-items:flex-start;
+  min-width:0;
+}
+.msg.me{ flex-direction:row-reverse; }
+.msg .msg-av{
+  width:34px;height:34px;border-radius:10px;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;background:var(--c-card-2);
+  margin-top:16px;
+}
+.msg .msg-wrap{ max-width:min(74%,420px); min-width:0; display:flex; flex-direction:column; }
+.msg.me .msg-wrap{ align-items:flex-end; }
+.msg .msg-name{
+  font-size:10.5px; color:var(--c-text-2);
+  margin:0 4px 3px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  max-width:100%;
+}
+.bubble{
+  padding:9px 12px;
+  border-radius:16px;
+  font-size:14.5px;
+  line-height:1.5;
+  background:var(--c-bubble-them);
+  color:var(--c-bubble-them-text);
+  box-shadow:var(--sh-1);
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  min-width:0;
+  max-width:100%;
+  border-bottom-left-radius:5px;
+  animation:bubbleIn .22s var(--ease);
+}
+.msg.me .bubble{
+  background:var(--c-bubble-me);
+  color:var(--c-bubble-me-text);
+  border-bottom-left-radius:16px;
+  border-bottom-right-radius:5px;
+}
+@keyframes bubbleIn{ from{opacity:0;transform:translateY(6px) scale(.98)} to{opacity:1;transform:none} }
+.bubble .link{
+  color:#2f6bff; text-decoration:underline; cursor:pointer;
+}
+.msg.me .bubble .link{ color:#dbe6ff; }
+.bubble .recall{ color:var(--c-text-3); font-style:italic; }
+.msg-time{ font-size:10px; color:var(--c-text-3); margin:3px 4px 0; }
+
+/* 公众号卡片 */
+.gzh-card{
+  width:min(78%,340px);
+  background:var(--c-card);
+  border-radius:var(--r-m);
+  box-shadow:var(--sh-1);
+  padding:var(--sp-3);
+  cursor:pointer;
+  min-width:0;
+  border:1px solid var(--c-line);
+}
+.gzh-card .g-title{ font-size:var(--fs-s); font-weight:700; color:var(--c-accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.gzh-card .g-desc{ font-size:var(--fs-s); margin-top:5px; color:var(--c-text); overflow-wrap:anywhere; line-height:1.45;}
+.gzh-card .g-time{ font-size:10px; color:var(--c-text-3); margin-top:6px;}
+
+/* 聊天输入 */
+.chat-input{
+  flex:0 0 auto;
+  padding:var(--sp-2) var(--sp-3);
+  padding-bottom:max(var(--sp-2), env(safe-area-inset-bottom));
+  border-top:1px solid var(--c-line);
+  background:var(--c-bg-2);
+  display:flex; align-items:center; gap:var(--sp-2);
+  min-height:56px;
+  z-index:var(--z-choice);
+  position:relative;
+}
+.input-fake{
+  flex:1 1 auto; min-width:0;
+  height:38px;
+  border-radius:19px;
+  background:var(--c-card-2);
+  display:flex; align-items:center;
+  padding:0 var(--sp-4);
+  color:var(--c-text-3);
+  font-size:var(--fs-m);
+  cursor:pointer;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  border:1px solid var(--c-line);
+}
+.input-fake.dead{ cursor:default; opacity:.65; }
+.input-fake:active:not(.dead){ background:var(--c-line); }
+
+.choice-bar{
+  flex:0 0 auto;
+  padding:var(--sp-2) var(--sp-3) max(var(--sp-2), env(safe-area-inset-bottom));
+  border-top:1px solid var(--c-line);
+  background:var(--c-bg-2);
+  display:flex; flex-direction:column; gap:var(--sp-2);
+  z-index:var(--z-choice);
+  position:relative;
+  animation:choiceIn .24s var(--ease);
+}
+@keyframes choiceIn{ from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:none} }
+.choice-btn{
+  width:100%;
+  min-height:46px;
+  border-radius:var(--r-m);
+  border:1.5px solid var(--c-accent);
+  background:var(--c-accent-soft);
+  color:var(--c-accent);
+  font-size:14.5px; font-weight:600;
+  padding:var(--sp-2) var(--sp-4);
+  cursor:pointer;
+  text-align:left;
+  overflow-wrap:anywhere;
+  min-width:0;
+  transition:transform var(--dur) var(--ease), background var(--dur) var(--ease);
+  animation:pageIn .2s var(--ease);
+}
+.choice-btn:active{ transform:scale(.97); background:var(--c-accent); color:#fff; }
+.choice-btn[disabled]{ opacity:.5; pointer-events:none; }
+
+/* ============================================================
+   论坛
+   ============================================================ */
+.forum-tabs{
+  display:flex; gap:var(--sp-2);
+  padding:var(--sp-3) var(--sp-3) var(--sp-2);
+  overflow-x:auto; scrollbar-width:none;
+  flex:0 0 auto;
+}
+.forum-tabs::-webkit-scrollbar{display:none}
+.ftab{
+  flex:0 0 auto;
+  padding:6px 14px; border-radius:16px;
+  font-size:var(--fs-s); font-weight:600;
+  background:var(--c-card); color:var(--c-text-2);
+  border:none; cursor:pointer;
+  white-space:nowrap;
+  transition:all var(--dur) var(--ease);
+}
+.ftab.on{ background:var(--c-accent); color:#fff; }
+
+.post-item{
+  margin:0 var(--sp-3) var(--sp-2);
+  padding:var(--sp-3) var(--sp-4);
+  background:var(--c-card);
+  border-radius:var(--r-l);
+  box-shadow:var(--sh-1);
+  cursor:pointer;
+  min-width:0;
+  transition:transform var(--dur) var(--ease);
+}
+.post-item:active{ transform:scale(.99); }
+.post-head{ display:flex; align-items:center; gap:var(--sp-2); min-width:0; }
+.post-author{ font-size:var(--fs-xs); color:var(--c-text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.post-title{
+  font-size:var(--fs-m); font-weight:600;
+  margin:var(--sp-2) 0 4px;
+  overflow-wrap:anywhere;
+  line-height:1.4;
+}
+.post-meta{ font-size:var(--fs-xs); color:var(--c-text-3); display:flex; gap:var(--sp-3); flex-wrap:wrap; }
+
+.floor{
+  padding:var(--sp-3) var(--sp-4);
+  border-bottom:1px solid var(--c-line);
+  min-width:0;
+}
+.floor:last-child{ border-bottom:none; }
+.floor-head{ display:flex; align-items:center; gap:var(--sp-2); margin-bottom:5px; min-width:0;}
+.floor-user{ font-size:var(--fs-s); font-weight:600; color:var(--c-accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.floor-num{ font-size:var(--fs-xs); color:var(--c-text-3); flex:0 0 auto; }
+.floor-body{ font-size:14.5px; line-height:1.55; overflow-wrap:anywhere; min-width:0; }
+.quote{ color:var(--c-accent); }
+.locked-tip{
+  margin:var(--sp-3) var(--sp-3) var(--sp-5);
+  padding:var(--sp-3) var(--sp-4);
+  border-radius:var(--r-m);
+  background:var(--c-card-2);
+  color:var(--c-text-2);
+  font-size:var(--fs-s);
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+
+/* ============================================================
+   公告文档
+   ============================================================ */
+.notice-doc{
+  margin:var(--sp-3);
+  padding:var(--sp-5) var(--sp-4);
+  background:var(--c-card);
+  border-radius:var(--r-l);
+  box-shadow:var(--sh-1);
+  min-width:0;
+}
+.notice-doc h2{
+  font-size:17px; text-align:center; margin:0 0 var(--sp-3);
+  line-height:1.5; overflow-wrap:anywhere;
+}
+.notice-meta{
+  font-size:var(--fs-xs); color:var(--c-text-2);
+  text-align:center; line-height:1.9;
+  padding-bottom:var(--sp-3);
+  border-bottom:1px dashed var(--c-line);
+  margin-bottom:var(--sp-4);
+  overflow-wrap:anywhere;
+}
+.notice-sec{
+  font-size:14.5px; line-height:1.85;
+  margin-bottom:var(--sp-3);
+  overflow-wrap:anywhere;
+  min-width:0;
+}
+.notice-sec b{ font-weight:700; }
+.notice-sec.red{ color:var(--c-danger); font-weight:600; }
+.notice-sign{
+  text-align:right; font-size:var(--fs-s);
+  color:var(--c-text-2); line-height:1.9;
+  margin-top:var(--sp-5); padding-top:var(--sp-3);
+  border-top:1px dashed var(--c-line);
+}
+
+/* ============================================================
+   备忘录
+   ============================================================ */
+.memo-item{
+  margin:0 var(--sp-3) var(--sp-2);
+  padding:var(--sp-3) var(--sp-4);
+  background:var(--c-card);
+  border-radius:var(--r-l);
+  box-shadow:var(--sh-1);
+  cursor:pointer;
+  min-width:0;
+  transition:transform var(--dur) var(--ease);
+}
+.memo-item:active{ transform:scale(.99); }
+.memo-title{ font-size:var(--fs-m); font-weight:600; overflow-wrap:anywhere; }
+.memo-preview{
+  font-size:var(--fs-s); color:var(--c-text-2); margin-top:4px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; overflow-wrap:anywhere; line-height:1.5;
+}
+.memo-meta{ font-size:var(--fs-xs); color:var(--c-text-3); margin-top:6px; display:flex; gap:var(--sp-2); flex-wrap:wrap; }
+.typewriter-area{
+  margin:var(--sp-3);
+  padding:var(--sp-5) var(--sp-4);
+  background:var(--c-card);
+  border-radius:var(--r-l);
+  box-shadow:var(--sh-1);
+  font-size:15.5px; line-height:2;
+  min-height:220px;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+  min-width:0;
+}
+.tw-cursor{
+  display:inline-block; width:2px; height:1em;
+  background:var(--c-accent);
+  vertical-align:text-bottom;
+  animation:blink .9s steps(1) infinite;
+  margin-left:1px;
+}
+@keyframes blink{ 50%{opacity:0} }
+
+/* ============================================================
+   天气 / 门禁 / 校园通 / 规则
+   ============================================================ */
+.weather-hero{
+  margin:var(--sp-3);
+  padding:var(--sp-6) var(--sp-4);
+  border-radius:var(--r-xl);
+  background:linear-gradient(160deg,#2b3a5c,#0f1626);
+  color:#fff;
+  text-align:center;
+  box-shadow:var(--sh-2);
+  min-width:0;
+}
+.weather-hero .w-city{ font-size:var(--fs-m); opacity:.8; }
+.weather-hero .w-big{ font-size:64px; font-weight:200; line-height:1.05; margin:var(--sp-2) 0; letter-spacing:-.03em;}
+.weather-hero .w-cond{ font-size:var(--fs-m); opacity:.9; }
+.weather-hero .w-extra{ font-size:var(--fs-xs); opacity:.65; margin-top:var(--sp-3); }
+.alert-box{
+  margin:0 var(--sp-3) var(--sp-3);
+  padding:var(--sp-3) var(--sp-4);
+  border-radius:var(--r-m);
+  background:rgba(229,72,77,.12);
+  border:1px solid rgba(229,72,77,.3);
+  color:var(--c-danger);
+  font-size:var(--fs-s);
+  line-height:1.6;
+  overflow-wrap:anywhere;
+}
+.hourly{
+  display:flex; gap:var(--sp-2);
+  overflow-x:auto; scrollbar-width:none;
+  padding:0 var(--sp-3) var(--sp-3);
+}
+.hourly::-webkit-scrollbar{display:none}
+.hour-cell{
+  flex:0 0 auto;
+  width:60px;
+  padding:var(--sp-2) 0;
+  border-radius:var(--r-m);
+  background:var(--c-card);
+  text-align:center;
+  font-size:var(--fs-xs);
+  box-shadow:var(--sh-1);
+}
+.hour-cell .t{ color:var(--c-text-2); }
+.hour-cell .v{ font-size:var(--fs-m); font-weight:600; margin-top:4px; }
+.hour-cell.abn .v{ color:var(--c-danger); }
+
+.data-row{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:var(--sp-3);
+  padding:var(--sp-3) var(--sp-4);
+  border-bottom:1px solid var(--c-line);
+  font-size:var(--fs-s);
+  min-width:0;
+}
+.data-row:last-child{border-bottom:none}
+.data-row .k{ color:var(--c-text-2); flex:0 0 auto; }
+.data-row .v{ text-align:right; min-width:0; overflow-wrap:anywhere; }
+
+/* 规则中心 */
+.rule-card{
+  margin:0 var(--sp-3) var(--sp-3);
+  padding:var(--sp-4);
+  background:var(--c-card);
+  border-radius:var(--r-l);
+  box-shadow:var(--sh-1);
+  min-width:0;
+  cursor:pointer;
+  transition:transform var(--dur) var(--ease);
+}
+.rule-card:active{ transform:scale(.99); }
+.rule-card .rc-head{ display:flex; align-items:center; gap:var(--sp-2); min-width:0; }
+.rule-card .rc-title{ font-size:var(--fs-m); font-weight:600; flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+.rule-item{
+  padding:var(--sp-3) 0;
+  border-bottom:1px dashed var(--c-line);
+  font-size:14.5px; line-height:1.7;
+  overflow-wrap:anywhere;
+  min-width:0;
+}
+.rule-item:last-child{ border-bottom:none; }
+.rule-item .rn{ color:var(--c-accent); font-weight:700; margin-right:6px; }
+.rule-item.abn{ color:var(--c-danger); }
+.mark-btn{
+  display:inline-flex; align-items:center; gap:4px;
+  border:1px solid var(--c-line);
+  background:var(--c-card-2);
+  border-radius:14px; padding:3px 10px;
+  font-size:var(--fs-xs); color:var(--c-text-2);
+  cursor:pointer; margin-top:6px;
+  min-height:28px;
+}
+.mark-btn.on{ background:var(--c-accent-soft); color:var(--c-accent); border-color:transparent; }
+
+/* ============================================================
+   设置
+   ============================================================ */
+.settings-group{ margin-bottom:var(--sp-4); }
+.settings-val{ color:var(--c-text-2); font-size:var(--fs-s); }
+
+/* ============================================================
+   遮罩层 / 通知 / Toast / 弹窗
+   ============================================================ */
+#layers{
+  position:absolute; inset:0;
+  pointer-events:none;
+  z-index:var(--z-banner);
+  overflow:hidden;
+}
+
+/* 通知横幅 */
+.notif-banner{
+  position:absolute;
+  top:calc(var(--sb-h) + env(safe-area-inset-top) - 6px);
+  left:var(--sp-2); right:var(--sp-2);
+  background:rgba(250,250,252,.94);
+  backdrop-filter:blur(22px);
+  -webkit-backdrop-filter:blur(22px);
+  border-radius:var(--r-l);
+  box-shadow:var(--sh-2);
+  padding:var(--sp-3) var(--sp-4);
+  pointer-events:auto;
+  cursor:pointer;
+  z-index:var(--z-banner);
+  animation:bannerIn .26s var(--ease);
+  border:1px solid rgba(0,0,0,.05);
+  min-width:0;
+}
+html[data-theme="dark"] .notif-banner{
+  background:rgba(32,36,44,.94);
+  border-color:rgba(255,255,255,.08);
+}
+@keyframes bannerIn{ from{opacity:0; transform:translateY(-110%)} to{opacity:1;transform:none} }
+.notif-banner.leaving{ animation:bannerOut .24s var(--ease) forwards; }
+@keyframes bannerOut{ to{opacity:0; transform:translateY(-110%)} }
+.notif-banner.slim{ padding:var(--sp-2) var(--sp-3); }
+.notif-banner .nb-title{
+  font-size:var(--fs-s); font-weight:700;
+  color:var(--c-text);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  min-width:0;
+}
+.notif-banner .nb-detail{
+  font-size:var(--fs-xs); color:var(--c-text-2);
+  margin-top:2px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  min-width:0;
+}
+.notif-banner.shake-it{ animation:bannerShake .12s 2; }
+@keyframes bannerShake{
+  0%,100%{transform:translateX(0)} 50%{transform:translateX(2px)}
+}
+
+/* Toast */
+.toast{
+  position:absolute;
+  left:50%; bottom:14%;
+  transform:translateX(-50%);
+  background:rgba(20,22,28,.92);
+  color:#fff;
+  padding:10px 18px;
+  border-radius:20px;
+  font-size:var(--fs-s);
+  max-width:min(86vw,420px);
+  text-align:center;
+  pointer-events:none;
+  z-index:var(--z-toast);
+  animation:toastIn .2s var(--ease);
+  overflow-wrap:anywhere;
+  line-height:1.5;
+}
+@keyframes toastIn{ from{opacity:0;transform:translate(-50%,10px)} to{opacity:1;transform:translate(-50%,0)} }
+.toast.out{ animation:toastOut .2s var(--ease) forwards; }
+@keyframes toastOut{ to{opacity:0;transform:translate(-50%,10px)} }
+
+/* 模态 */
+.modal-scrim{
+  position:absolute; inset:0;
+  background:var(--c-scrim);
+  pointer-events:auto;
+  z-index:var(--z-modal);
+  display:flex; align-items:center; justify-content:center;
+  padding:var(--sp-4);
+  animation:fadeIn .18s var(--ease);
+}
+@keyframes fadeIn{ from{opacity:0} to{opacity:1} }
+.modal{
+  width:min(92vw,420px);
+  background:var(--c-bg-2);
+  border-radius:var(--r-xl);
+  padding:var(--sp-5);
+  box-shadow:var(--sh-3);
+  animation:modalIn .24s var(--ease);
+  max-height:80vh;
+  display:flex; flex-direction:column;
+  min-width:0;
+}
+@keyframes modalIn{ from{opacity:0;transform:scale(.94)} to{opacity:1;transform:none} }
+.modal h3{ margin:0 0 var(--sp-3); font-size:var(--fs-l); overflow-wrap:anywhere; }
+.modal .m-body{
+  font-size:var(--fs-s); color:var(--c-text-2); line-height:1.7;
+  overflow-y:auto; overflow-wrap:anywhere; min-width:0;
+  margin-bottom:var(--sp-4);
+}
+.modal .m-actions{ display:flex; gap:var(--sp-2); justify-content:flex-end; flex-wrap:wrap; }
+
+/* 底部弹窗 */
+.sheet-scrim{
+  position:absolute; inset:0;
+  background:var(--c-scrim);
+  pointer-events:auto;
+  z-index:var(--z-sheet);
+  display:flex; align-items:flex-end;
+  animation:fadeIn .18s var(--ease);
+}
+.sheet{
+  width:100%;
+  background:var(--c-bg-2);
+  border-radius:var(--r-xl) var(--r-xl) 0 0;
+  padding:var(--sp-4) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom));
+  animation:sheetIn .24s var(--ease);
+  max-height:78vh; overflow-y:auto; min-width:0;
+}
+@keyframes sheetIn{ from{transform:translateY(100%)} to{transform:none} }
+.sheet-title{ font-size:var(--fs-l); font-weight:600; text-align:center; margin-bottom:var(--sp-3); }
+
+/* 光标指引 */
+.cursor-guide{
+  position:absolute;
+  font-size:30px;
+  pointer-events:none;
+  z-index:var(--z-guide);
+  filter:drop-shadow(0 3px 8px rgba(0,0,0,.35));
+  animation:guideFloat 1.1s ease-in-out infinite, guideBlink .3s 2;
+  transition:opacity .3s var(--ease);
+  will-change:transform;
+}
+@keyframes guideFloat{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+@keyframes guideBlink{ 0%,100%{opacity:1} 50%{opacity:.2} }
+
+/* 通知中心 / 控制中心 */
+.panel-scrim{
+  position:absolute; inset:0;
+  background:var(--c-scrim);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  pointer-events:auto;
+  z-index:var(--z-sheet);
+  display:flex; flex-direction:column;
+  animation:fadeIn .18s var(--ease);
+}
+.panel{
+  background:var(--c-bg-2);
+  border-radius:0 0 var(--r-xl) var(--r-xl);
+  padding:var(--sp-4) var(--sp-3) var(--sp-4);
+  max-height:70vh;
+  overflow-y:auto;
+  animation:panelIn .24s var(--ease);
+  min-width:0;
+}
+@keyframes panelIn{ from{transform:translateY(-100%)} to{transform:none} }
+.panel-title{ font-size:var(--fs-s); font-weight:700; color:var(--c-text-2); padding:0 var(--sp-2) var(--sp-2); }
+.cc-grid{
+  display:grid; grid-template-columns:repeat(2,1fr); gap:var(--sp-2);
+  padding:0 var(--sp-1);
+}
+.cc-tile{
+  display:flex; align-items:center; gap:var(--sp-2);
+  padding:var(--sp-3);
+  border-radius:var(--r-m);
+  background:var(--c-card-2);
+  border:none; cursor:pointer;
+  font-size:var(--fs-s); color:var(--c-text);
+  min-height:52px;
+  transition:all var(--dur) var(--ease);
+  text-align:left; min-width:0;
+}
+.cc-tile:active{ transform:scale(.96); }
+.cc-tile.on{ background:var(--c-accent); color:#fff; }
+.cc-tile .cc-ico{ font-size:18px; flex:0 0 auto; }
+.cc-tile .cc-label{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.cc-slider{
+  padding:var(--sp-2) var(--sp-1);
+}
+.cc-slider label{ font-size:var(--fs-xs); color:var(--c-text-2); display:flex; justify-content:space-between; }
+.cc-slider input[type=range]{ width:100%; accent-color:var(--c-accent); height:32px; }
+
+/* 多任务 */
+.task-card{
+  margin:0 var(--sp-3) var(--sp-3);
+  padding:var(--sp-4);
+  background:var(--c-card);
+  border-radius:var(--r-l);
+  box-shadow:var(--sh-1);
+  cursor:pointer;
+  min-width:0;
+}
+
+/* 开发者面板 */
+.dev-input, .dev-textarea, .dev-select{
+  width:100%;
+  background:var(--c-card-2);
+  border:1px solid var(--c-line);
+  border-radius:var(--r-m);
+  padding:var(--sp-2) var(--sp-3);
+  font-size:var(--fs-s);
+  color:var(--c-text);
+  min-height:40px;
+  outline:none;
+  min-width:0;
+}
+.dev-textarea{ min-height:120px; font-family:ui-monospace,Menlo,monospace; font-size:12px; line-height:1.5; resize:vertical; }
+.dev-label{ font-size:var(--fs-xs); color:var(--c-text-2); margin:var(--sp-3) 0 var(--sp-1); font-weight:600; }
+
+/* 错误页 */
+.error-page{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:var(--sp-4); padding:var(--sp-6); text-align:center;
+}
+
+/* 通用布局工具 */
+.flex{ display:flex; }
+.ac{ align-items:center; }
+.jc{ justify-content:center; }
+.gap2{ gap:var(--sp-2); }
+.gap3{ gap:var(--sp-3); }
+.mt2{ margin-top:var(--sp-2); }
+.mt3{ margin-top:var(--sp-3); }
+.mt4{ margin-top:var(--sp-4); }
+.px4{ padding-left:var(--sp-4); padding-right:var(--sp-4); }
+.pb6{ padding-bottom:var(--sp-6); }
+.txt-s{ font-size:var(--fs-s); }
+.txt-xs{ font-size:var(--fs-xs); }
+.txt-2{ color:var(--c-text-2); }
+.txt-3{ color:var(--c-text-3); }
+.txt-danger{ color:var(--c-danger); }
+.txt-accent{ color:var(--c-accent); }
+.bold{ font-weight:600; }
+.wrap{ overflow-wrap:anywhere; min-width:0; }
+.center{ text-align:center; }
+
+/* 减少动效 */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+  }
+}
+</style>
+</head>
+<body data-screen="boot">
+<div id="app">
+  <div id="statusbar">
+    <div class="sb-left"><span id="sb-time">18:00</span></div>
+    <div class="sb-right">
+      <div class="sb-bars"><b></b><b></b><b></b><b></b></div>
+      <svg width="15" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 18.5a1.75 1.75 0 100-3.5 1.75 1.75 0 000 3.5zm-4.2-5.4a6 6 0 018.4 0l1.4-1.4a8 8 0 00-11.2 0l1.4 1.4zM4.3 9.6a12 12 0 0115.4 0l1.4-1.4a14 14 0 00-18.2 0l1.4 1.4z"/></svg>
+      <div class="sb-battery"><i></i></div>
+    </div>
+  </div>
+  <div id="viewport"></div>
+  <div id="homebar"><div class="indicator"></div></div>
+  <div id="layers"></div>
+</div>
+<script>
+"use strict";
+/* ================================================================
+   小渠 · 单文件剧情解谜游戏
+   架构：DATA / Store / AppRegistry / STORY / Router / Services / PAGES
+   ================================================================ */
+
+/* ---------------------------------------------------------------
+   0. 工具
+   --------------------------------------------------------------- */
+const $  = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.prototype.slice.call(root.querySelectorAll(sel));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clone = o => JSON.parse(JSON.stringify(o));
+const uid = (p = 'id') => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+function fmtHM(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function fmtYMD(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function fmtFull(d) { return fmtYMD(d) + ' ' + fmtHM(d); }
+const WEEK_CN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+/* ---------------------------------------------------------------
+   1. DATA —— 全部默认数据集中于此，方便补丁覆盖
+   --------------------------------------------------------------- */
+const DATA = {
+  version: '1.0.0',
+  device: {
+    lockPassword: '1234',
+    devPassword: '202380',
+    model: 'QuZhong Phone X',
+    owner: '王晓歌',
+    system: 'QuOS 3.2.1'
+  },
+  db: {
+    /* ---------- 会话 ---------- */
+    chats: {
+      mom: {
+        id: 'mom', type: 'private', name: '妈妈', avatar: '👩',
+        canSend: false, warn: '寒潮期间禁止与校外人员通讯',
+        messages: [
+          { id: 'm1', from: 'them', text: '休学手续办好了，你赶紧回来', time: '2024-11-12 20:14' },
+          { id: 'm2', from: 'them', text: '人呢？今晚不回家就永远别回来了！', time: '2024-11-12 22:37' },
+          { id: 'm3', from: 'them', text: '你吃我的穿我的，就等着你好好学习，现在又依了你搞什么休学', time: '2024-11-13 07:05' },
+          { id: 'm4', from: 'them', text: '我真是欠你的', time: '2024-11-13 07:08' },
+          { id: 'm5', from: 'them', text: '囡囡，你在哪？？？？妈妈错了', time: '2024-11-18 21:12' },
+          { id: 'm6', from: 'them', text: '妈妈已经报案了', time: '2024-11-18 21:40' }
+        ]
+      },
+      gzh: {
+        id: 'gzh', type: 'official', name: '公众号', avatar: '📢',
+        canSend: false, silent: false, warn: '公众号不支持发送消息',
+        messages: [
+          { id: 'g1', type: 'card', title: '渠京生活圈', desc: '寒潮季宿舍保暖好物清单，点击查看>>', time: '2025-03-02 09:15' },
+          { id: 'g2', type: 'card', title: '校园优惠站', desc: '期中考后放松一下，学生专享福利>>', time: '2025-04-18 12:30' }
+        ]
+      },
+      xiaoqu: {
+        id: 'xiaoqu', type: 'ai', name: '小渠【AI】', avatar: '🤖',
+        canSend: false, warn: '寒潮期间禁止与校外人员通讯',
+        messages: [
+          { id: 'x1', from: 'them', text: '😊同学你好，我是小渠！我是渠中校园网AI小助手，有什么不懂的都可以来问我呀～✨', time: '2024-12-02 08:10' },
+          { id: 'x2', from: 'me', text: '如何办理休学手续', time: '2024-12-07 19:22' },
+          {
+            id: 'x3', from: 'them', time: '2024-12-07 19:24',
+            text: '同学不好意思哦～这个问题小渠还不知道答案呢！点击这里跳转【学生处问题反馈】试试吧～✨',
+            link: { text: '学生处问题反馈', page: 'notice', params: { id: 'main' } }
+          }
+        ]
+      },
+      wxg: {
+        id: 'wxg', type: 'self', name: '我（王晓歌）', avatar: '📄',
+        canSend: false, silent: true, messages: []
+      },
+      g412: {
+        id: 'g412', type: 'group', name: '7号楼412宿舍群', avatar: '👥', memberCount: 4,
+        canSend: false, warn: '寒潮期间禁止与校外人员通讯',
+        messages: [
+          { id: 'a1', from: '张夏夏', text: '哎…TT晓歌你真的要休学吗', time: '2024-11-15 21:30' },
+          { id: 'a2', from: 'me', text: '嗯', time: '2024-11-15 21:32' },
+          { id: 'a3', from: '邓许', text: '没事，以后常联系', time: '2024-11-15 21:33' },
+          { id: 'a4', from: '陈默', text: '我们都会等你的！！', time: '2024-11-15 21:34' },
+          { id: 'a5', from: '邓许', text: '@所有人 晓歌休学后失踪了', time: '2025-04-08 20:15' },
+          { id: 'a6', from: '张夏夏', text: '卧槽？？！', time: '2025-04-08 20:17' },
+          { id: 'a7', from: '陈默', text: '…', time: '2025-04-08 20:18' },
+          { id: 'a8', from: '邓许', text: '她有消息我会持续跟进的，大家别担心', time: '2025-04-08 20:20' }
+        ]
+      },
+      dx: {
+        id: 'dx', type: 'private', name: '邓许-室友', avatar: '🧑',
+        canSend: false, warn: '寒潮期间禁止与校外人员通讯',
+        messages: [
+          { id: 'd1', from: 'them', text: '晓歌，还能看到消息么', time: '2025-04-09 22:05' },
+          { id: 'd2', from: 'them', text: '发生什么了', time: '2025-04-09 22:07' },
+          { id: 'd3', from: 'them', text: '但愿你没事', time: '2025-04-09 22:10' }
+        ]
+      },
+      by: {
+        id: 'by', type: 'group', name: '北苑留校女生群', avatar: '👩‍👩‍👧',
+        memberCount: 7, joined: false,
+        canSend: false, warn: '寒潮期间禁止与校外人员通讯',
+        messages: []
+      }
+    },
+
+    /* ---------- 通讯录 ---------- */
+    contacts: [
+      { id: 'mom', name: '妈妈', avatar: '👩', note: '家人' },
+      { id: 'dx', name: '邓许-室友', avatar: '🧑', note: '7号楼412' },
+      { id: 'ls', name: '临爽', avatar: '😆', note: '北苑留校女生群', hidden: true },
+      { id: 'zx', name: '周学姐', avatar: '🎓', note: '北苑留校女生群', hidden: true },
+      { id: 'xq', name: '许双荞', avatar: '🍃', note: '北苑留校女生群', hidden: true },
+      { id: 'sm', name: '沈敏', avatar: '🐟', note: '北苑留校女生群', hidden: true },
+      { id: 'sq', name: '苏青', avatar: '🍬', note: '北苑留校女生群', hidden: true },
+      { id: 'zxx', name: '张夏夏', avatar: '🌻', note: '7号楼412', hidden: true }
+    ],
+
+    /* ---------- 好友申请 ---------- */
+    friendRequests: [
+      { id: 'fr_ls', from: '临爽', avatar: '😆', text: '加一下加一下！', time: '2025-05-08 18:20', status: 'pending' }
+    ],
+
+    /* ---------- 朋友圈 ---------- */
+    moments: {
+      ls: [
+        { time: '2025-05-08 17:40', text: '寒潮封校第一天，宿舍暖气好足，快乐到冒泡', likes: 12, img: '❄️' },
+        { time: '2025-05-06 21:02', text: '谁懂啊，期中刚考完又要封校，我人已经麻了', likes: 8, img: '📚' },
+        { time: '2025-04-20 19:33', text: '412的姐妹们有空一起吃饭呀～', likes: 21, img: '🍜' }
+      ],
+      dx: [
+        { time: '2025-05-08 17:12', text: '采购完成，物资已到位，7号楼412有需要的自取', likes: 33, img: '🛒' },
+        { time: '2025-04-09 22:30', text: '有些事，问了也不会有答案。', likes: 2, img: '' }
+      ]
+    },
+
+    /* ---------- 论坛 ---------- */
+    forum: {
+      boards: [
+        { id: 'gossip', name: '八卦板块', hot: true },
+        { id: 'notice', name: '通知公告', hot: false },
+        { id: 'study', name: '学习交流', hot: false },
+        { id: 'lost', name: '失物招领', hot: false }
+      ],
+      posts: [
+        {
+          id: 'p1', board: 'gossip', author: '不吃香菜',
+          title: '李涛，关于7号楼wxg失踪的事',
+          time: '2025-05-08 17:20',
+          hot: true, pinned: false,
+          locked: true, lockedBy: 'zhou',
+          floors: [
+            { n: 2, user: '万恶的晚自习我恨你', text: '李涛是啥意思' },
+            { n: 3, user: '忘情牛肉面', quote: '万恶的晚自习我恨你', text: '理性讨论，别歪楼' },
+            { n: 4, user: '韦二敏', text: 'wxg谁啊？7号楼不是女生楼吗' },
+            { n: 5, user: '我也要鼠吗', text: '王晓歌吧，高二的，以前好像挺活跃一人' },
+            { n: 6, user: '早八人', text: '我听说是因为抑郁休的学……这种一般家里都看不住的' },
+            { n: 7, user: '忘情牛肉面', quote: '早八人', text: '别乱说吧，没实锤的事' },
+            { n: 8, user: '早八人', quote: '忘情牛肉面', text: '都休学了还不叫实锤？正常学生谁学期中途休学啊' },
+            { n: 9, user: '不吃香菜（楼主）', text: '我补充一句，她寝室的人这学期基本不提她，懂的都懂' },
+            { n: 10, user: '好想刻薄地活一次', text: '哪个寝啊' },
+            { n: 11, user: '固执的鱼', text: '412吧好像' },
+            { n: 12, user: '纯情蟑螂火辣辣', text: '我去，412现在还剩仨人？那这学期她们寝室氛围不得……' },
+            { n: 13, user: '固执的鱼', quote: '纯情蟑螂火辣辣', text: '留校的那几个才惨吧，寒潮封校回不了家还摊上这种事' },
+            { n: 14, user: '韦二敏', text: '说句不好听的，抑郁休学+失踪，基本就是那个结果了，家长估计心里也有数' },
+            { n: 15, user: '忘情牛肉面', quote: '韦二敏', text: '能不能积点口德' },
+            { n: 16, user: '我也要鼠吗', quote: '韦二敏', text: '但确实……这种事最后都是不了了之' },
+            { n: 17, user: '固执的鱼', text: '我倒是听说她妈之前在学校门口哭过，说联系不上人，后来就再没来过了' },
+            { n: 18, user: '万恶的晚自习我恨你', text: '唉，之前跟她一个班的，人挺好的，就是话少。没想到……' },
+            { n: 19, user: '不吃香菜（楼主）', text: '这帖子别沉，有知道内情的继续说说' },
+            { n: 20, user: '早八人', quote: '不吃香菜', text: '内情就是别问了，问多了对谁都不好' },
+            { n: 21, user: '404NotFound', quote: '早八人', text: '你这话啥意思啊，说清楚' },
+            { n: 22, user: '早八人', quote: '404NotFound', text: '没什么意思，睡觉了' },
+            { n: 23, user: '固执的鱼', text: '所以到底是不是……轻生了啊？有人能给句准话吗' },
+            { n: 24, user: '好想刻薄地活一次', quote: '早八人', text: '别问了，真别问了' }
+          ]
+        },
+        {
+          id: 'p2', board: 'notice', author: '学生处',
+          title: '【重要】寒潮期间留校学生管理通知（持续更新）',
+          time: '2025-05-08 06:10', hot: false, pinned: true, locked: false,
+          floors: [
+            { n: 2, user: '学生处', text: '请全体留校学生注意，寒潮期间务必遵守《寒潮期间宿舍管理条例（试行）》。' }
+          ]
+        },
+        {
+          id: 'p3', board: 'gossip', author: '路过的风',
+          title: '有没有人觉得今天的小渠怪怪的',
+          time: '2025-05-08 15:42', hot: true, pinned: false, locked: false,
+          floors: [
+            { n: 2, user: '路过的风', text: '以前问它什么都只会说“小渠还不知道答案呢”，今天居然发了一大段条例。' },
+            { n: 3, user: '夜猫子', text: '我也发现了，语气都变了。' },
+            { n: 4, user: '不吃香菜', text: '可能是升级了吧，别自己吓自己。' }
+          ]
+        },
+        {
+          id: 'p4', board: 'lost', author: '失物招领处',
+          title: '7号楼一层捡到一张校园卡',
+          time: '2025-05-07 19:00', hot: false, pinned: false, locked: false,
+          floors: [{ n: 2, user: '失物招领处', text: '卡面姓名部分磨损，请失主到宿管处认领。' }]
+        }
+      ]
+    },
+
+    /* ---------- 系统公告 ---------- */
+    notice: {
+      id: 'main',
+      title: '寒潮期间宿舍管理条例（试行）',
+      meta: {
+        pub: '渠京第一中学·校园通系统公告',
+        unit: '学生工作处（小渠自动发布）',
+        doc: '渠中〔2025〕7 号',
+        date: '2025 年 5 月 8 日 06:00'
+      },
+      sections: [
+        { no: '第一条', text: '为保证寒潮期间留校学生的正常生活秩序，所有留校学生须遵守本条例。' },
+        { no: '第二条', text: '寒潮期间，宿舍楼实行封闭管理，留校学生应减少不必要的外出，避免前往校外区域。' },
+        { no: '第三条', text: '各宿舍须保持通讯畅通，配合学校完成每日健康打卡，不得无故失联。' },
+        { no: '第四条', text: '为保证学生人身安全，晚 6:00 后严禁出宿舍楼。违者渠中将无法保证您的安全。', red: true },
+        { no: '第四条', text: '宿舍内禁止使用大功率电器，禁止在楼道内堆放杂物，禁止留宿非本校人员。' },
+        { no: '第五条', text: '遇突发情况，请及时联系宿管老师或拨打校园值班电话，不要自行处理。' },
+        { no: '第六条', text: '本条例自发布之日起施行，解释权归渠京第一中学学生工作处所有。' }
+      ],
+      sign: '渠京第一中学 学生处\n2025 年 5 月 8 日'
+    },
+
+    /* ---------- 规则中心 ---------- */
+    rules: {
+      versions: [
+        {
+          id: 'v1', name: '《寒潮期间宿舍管理条例（试行）》', version: 'v1.0',
+          effective: '2025-05-08 06:00', source: 'notice',
+          items: [
+            { n: 1, text: '为保证寒潮期间留校学生的正常生活秩序，所有留校学生须遵守本条例。' },
+            { n: 2, text: '寒潮期间，宿舍楼实行封闭管理，留校学生应减少不必要的外出。' },
+            { n: 3, text: '各宿舍须保持通讯畅通，配合学校完成每日健康打卡。' },
+            { n: 4, text: '为保证学生人身安全，晚 6:00 后严禁出宿舍楼。违者渠中将无法保证您的安全。', abn: true },
+            { n: 4, text: '宿舍内禁止使用大功率电器，禁止在楼道内堆放杂物。' },
+            { n: 5, text: '遇突发情况，请及时联系宿管老师或拨打校园值班电话。' },
+            { n: 6, text: '本条例自发布之日起施行，解释权归渠京第一中学学生工作处所有。' }
+          ]
+        },
+        {
+          id: 'v0', name: '《寒潮期间宿舍管理条例（草案）》', version: 'v0.9',
+          effective: '2025-05-07 22:00', source: 'notice',
+          items: [
+            { n: 1, text: '寒潮期间，留校学生应尽量减少外出。' },
+            { n: 2, text: '各宿舍须保持通讯畅通。' },
+            { n: 3, text: '遇突发情况，请及时联系宿管老师。' }
+          ]
+        }
+      ]
+    },
+
+    /* ---------- 天气 ---------- */
+    weather: {
+      city: '渠京',
+      updated: '2025-05-08 18:00',
+      now: { temp: -3, desc: '暴雪', feels: -9, hum: '78%', wind: '西北风 6 级' },
+      alert: { title: '寒潮红色预警', text: '渠京市气象台 5 月 8 日 06:00 发布寒潮红色预警信号：预计未来 24 小时我市气温将持续下降，最低气温可达 -8℃，并伴有 6 级以上偏北风，请注意防范。' },
+      hourly: [
+        { t: '18:00', v: -3 }, { t: '19:00', v: -4 }, { t: '20:00', v: -5 },
+        { t: '21:00', v: -6 }, { t: '22:00', v: -7 }, { t: '23:00', v: -8 },
+        { t: '00:00', v: 3, abn: true }, { t: '01:00', v: -8 }, { t: '02:00', v: -9 }
+      ],
+      history: [
+        { d: '05-05', high: 12, low: 4 },
+        { d: '05-06', high: 14, low: 5 },
+        { d: '05-07', high: 8, low: 1 },
+        { d: '05-08', high: 2, low: -3 }
+      ]
+    },
+
+    /* ---------- 门禁 ---------- */
+    access: {
+      buildings: ['全部', '7号楼', '6号楼', '东苑'],
+      records: [
+        { name: '陈默', building: '7号楼', door: '412', time: '2025-05-08 17:52', result: '通过' },
+        { name: '邓许', building: '7号楼', door: '412', time: '2025-05-08 17:44', result: '通过' },
+        { name: '周学姐', building: '6号楼', door: '正门', time: '2025-05-08 17:30', result: '通过' },
+        { name: '临爽', building: '7号楼', door: '正门', time: '2025-05-08 17:12', result: '通过' },
+        { name: '许双荞', building: '东苑', door: '超市侧门', time: '2025-05-08 16:58', result: '通过' },
+        { name: '王晓歌', building: '7号楼', door: '412', time: '2025-05-08 18:00', result: '通过', ghost: true },
+        { name: '王晓歌', building: '7号楼', door: '412', time: '2025-05-07 23:14', result: '通过', ghost: true },
+        { name: '沈敏', building: '7号楼', door: '正门', time: '2025-05-08 16:20', result: '通过' },
+        { name: '苏青', building: '6号楼', door: '正门', time: '2025-05-08 15:05', result: '通过' }
+      ]
+    },
+
+    /* ---------- 备忘录 ---------- */
+    memos: [
+      {
+        id: 'memo_open', title: '无标题笔记', type: 'auto',
+        time: '2025-05-08 17:58',
+        content: '道听途说，我的室友王晓歌在几日前就轻生了……为什么她的手机落在寝室了？我不应该随便动别人的手机，但这似乎是给我留的。如今寒潮封校，张夏夏没有留校应该已经回家了，邓许在采买物资还不知道什么时候回来……'
+      },
+      {
+        id: 'memo_legacy', title: '遗留笔记·其一（锁定）', type: 'locked', time: '2025-05-07 23:41',
+        content: '如果有人看到这条笔记——\n\n不要在 18:00 之后离开宿舍楼。\n不要一个人去 7 号楼的地下室。\n如果小渠主动和你说话，回答它"我在"。\n\n密码不是生日。密码是那天的日期。'
+      },
+      {
+        id: 'memo_board', title: '推理板', type: 'board', time: '2025-05-08 18:01',
+        content: '线索 1：王晓歌的门禁记录在 5 月 8 日 18:00 仍有一次"通过"。\n线索 2：天气预报中 00:00 的气温是 +3℃，与前后均为负值矛盾。\n线索 3：管理条例有两个"第四条"。\n待验证：小渠的自动发布是否真的来自学生工作处？'
+      }
+    ],
+
+    /* ---------- 校园通 ---------- */
+    campus: {
+      student: { name: '王晓歌', id: '20230412', dept: '高二（7）班', dorm: '7号楼 412', status: '休学中' },
+      courses: [
+        { time: '08:00-08:45', name: '语文', room: '教学楼 A302' },
+        { time: '09:00-09:45', name: '数学', room: '教学楼 A302' },
+        { time: '10:00-10:45', name: '英语', room: '教学楼 A305' },
+        { time: '14:00-14:45', name: '物理', room: '实验楼 B201' }
+      ],
+      checkins: [
+        { date: '2025-05-07', time: '07:32', result: '正常', loc: '7号楼' },
+        { date: '2025-05-08', time: '07:30', result: '正常', loc: '7号楼' },
+        { date: '2025-05-08', time: '18:00', result: '异常', loc: '未知位置' }
+      ],
+      repairs: [
+        { id: 'R-2201', title: '412 宿舍暖气不热', time: '2025-05-08 09:12', status: '处理中' },
+        { id: 'R-2199', title: '3 楼走廊声控灯故障', time: '2025-05-07 21:03', status: '已完成' }
+      ],
+      bills: [
+        { id: 'B-1', title: '住宿费（2024-2025 学年）', amount: '￥800.00', status: '已缴' },
+        { id: 'B-2', title: '水电费（4 月）', amount: '￥62.40', status: '待缴' }
+      ],
+      calendar: [
+        { date: '2025-05-08', text: '寒潮封校第一天' },
+        { date: '2025-05-12', text: '期中成绩公布' }
+      ]
+    },
+
+    /* ---------- 通用 APP 内容 ---------- */
+    misc: {
+      mails: [
+        { from: '学生工作处', subject: '关于寒潮期间留校安排的通知', time: '2025-05-08 06:05', body: '各位留校同学：寒潮期间请严格遵守《寒潮期间宿舍管理条例（试行）》，晚 6:00 后严禁出宿舍楼。' },
+        { from: '教务系统', subject: '期中考试成绩查询开放', time: '2025-05-06 10:00', body: '期中考试成绩已开放查询，请登录校园通查看。' }
+      ],
+      files: [
+        { name: '校园卡照片.jpg', size: '1.2 MB', time: '2025-05-07 19:00' },
+        { name: '期末复习资料.pdf', size: '4.8 MB', time: '2025-04-28 21:12' },
+        { name: 'IMG_20250508_180012.jpg', size: '2.3 MB', time: '2025-05-08 18:00' }
+      ],
+      wallet: {
+        balance: '￥236.50',
+        bills: [
+          { t: '食堂消费', a: '-￥12.00', d: '2025-05-08 12:10' },
+          { t: '校园超市', a: '-￥28.50', d: '2025-05-08 09:40' },
+          { t: '奖学金', a: '+￥500.00', d: '2025-05-01 10:00' }
+        ]
+      },
+      health: { steps: 3214, sleep: '5 小时 12 分', heart: '78 次/分' },
+      news: [
+        { title: '渠京市发布寒潮红色预警，多所学校停课', src: '渠京日报', time: '2025-05-08 06:30' },
+        { title: '渠京第一中学启动留校学生封闭管理', src: '校园新闻', time: '2025-05-08 08:00' }
+      ]
+    }
+  }
+};
+
+/* ---------------------------------------------------------------
+   2. 状态与持久化
+   --------------------------------------------------------------- */
+const STORE_KEY = 'xiaoqu_save_v1';
+
+function freshState() {
+  return {
+    version: DATA.version,
+    theme: 'light',
+    route: [{ page: 'boot', params: {} }],
+    clockBase: Date.parse('2025-05-08T18:00:00'),
+    clockStartReal: Date.now(),
+    trust: { 周学姐: 0, 邓许: 0, 临爽: 0, 苏青: 0, 沈敏: 0, 许双荞: 0, 张夏夏: 0 },
+    flags: {},
+    notifications: [],
+    readNotifs: {},
+    unread: {},
+    settings: {
+      vibrate: true,
+      bugEnabled: true,
+      bugNotify: true,
+      bugCursor: true,
+      bugType: true,
+      bugTime: true,
+      lockPassword: '1234',
+      devPassword: '202380'
+    },
+    db: clone(DATA.db),
+    choice: null,
+    devUnlocked: false,
+    markedRules: {}
+  };
+}
+
+let state = freshState();
+let saveTimer = null;
+
+const Store = {
+  save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        const snapshot = Object.assign({}, state);
+        snapshot.choice = null;
+        localStorage.setItem(STORE_KEY, JSON.stringify(snapshot));
+      } catch (e) { /* 忽略存储异常 */ }
+    }, 250);
+  },
+  load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return null;
+      const s = JSON.parse(raw);
+      if (!s || typeof s !== 'object') return null;
+      return migrate(s);
+    } catch (e) { return null; }
+  },
+  clear() {
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+  }
+};
+
+/* 数据迁移函数（版本升级入口） */
+function migrate(s) {
+  const target = freshState();
+  // 合并缺失字段
+  const merged = Object.assign({}, target, s);
+  merged.settings = Object.assign({}, target.settings, s.settings || {});
+  merged.db = Object.assign({}, target.db, s.db || {});
+  merged.trust = Object.assign({}, target.trust, s.trust || {});
+  merged.version = DATA.version;
+  if (!Array.isArray(merged.route) || !merged.route.length) merged.route = [{ page: 'home', params: {} }];
+  return merged;
+}
+
+function save() { Store.save(); }
+function flag(k, v) {
+  if (v === undefined) return state.flags[k];
+  state.flags[k] = v;
+  save();
+  return v;
+}
+
+/* ---------------------------------------------------------------
+   3. 时间
+   --------------------------------------------------------------- */
+function sysNow() {
+  return new Date(state.clockBase + (Date.now() - state.clockStartReal));
+}
+function setSysTime(dateObj) {
+  state.clockBase = dateObj.getTime();
+  state.clockStartReal = Date.now();
+  save();
+  renderStatusBar();
+}
+function sysTimeStr() { return fmtFull(sysNow()); }
+
+/* 剧情时钟：单调递增 */
+let storyClock = Date.parse('2025-05-08T18:02:00');
+function storyTime() {
+  storyClock += 60000 * (1 + Math.floor(Math.random() * 2));
+  const d = new Date(storyClock);
+  return fmtFull(d);
+}
+function resetStoryClock() { storyClock = Date.parse('2025-05-08T18:02:00'); }
+
+/* ---------------------------------------------------------------
+   4. 全局服务
+   --------------------------------------------------------------- */
+function vibrate(ms) {
+  if (!state.settings.vibrate) return;
+  try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) {}
+}
+
+const Toast = {
+  show(msg, dur) {
+    const layers = $('#layers');
+    if (!layers) return;
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    layers.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('out');
+      setTimeout(() => el.remove(), 240);
+    }, dur || 1800);
+  }
+};
+
+const ConfirmBox = {
+  open({ title, body, okText, cancelText, danger }) {
+    return new Promise(resolve => {
+      const layers = $('#layers');
+      const scrim = document.createElement('div');
+      scrim.className = 'modal-scrim';
+      scrim.innerHTML = `
+        <div class="modal" role="dialog" aria-modal="true">
+          <h3>${esc(title || '确认')}</h3>
+          <div class="m-body">${esc(body || '')}</div>
+          <div class="m-actions">
+            <button class="btn ghost sm" data-x="cancel">${esc(cancelText || '取消')}</button>
+            <button class="btn ${danger ? 'danger' : ''} sm" data-x="ok">${esc(okText || '确定')}</button>
+          </div>
+        </div>`;
+      layers.appendChild(scrim);
+      const close = v => { scrim.remove(); resolve(v); };
+      scrim.addEventListener('click', e => {
+        const b = e.target.closest('[data-x]');
+        if (b) close(b.dataset.x === 'ok');
+        else if (e.target === scrim) close(false);
+      });
+    });
+  }
+};
+
+const NotifService = {
+  push(n) {
+    // 去重：同一 id 只出现一次
+    if (state.notifications.some(x => x.id === n.id)) {
+      return false;
+    }
+    const item = Object.assign({}, n, { time: Date.now(), read: false });
+    state.notifications.unshift(item);
+    if (state.notifications.length > 60) state.notifications.length = 60;
+    save();
+    this.banner(item);
+    if (state.route[state.route.length - 1].page === 'lock') render();
+    return true;
+  },
+  banner(n) {
+    const layers = $('#layers');
+    if (!layers) return;
+    // 移除已有横幅
+    $$('.notif-banner', layers).forEach(b => b.remove());
+    const el = document.createElement('div');
+    el.className = 'notif-banner' + (state.choice ? ' slim' : '');
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    el.innerHTML = `
+      <div class="nb-title">${esc(n.title)}</div>
+      <div class="nb-detail">${esc(n.detail || '')}</div>`;
+    layers.appendChild(el);
+
+    // 仿 bug：轻微抖动
+    if (state.settings.bugEnabled && state.settings.bugNotify) {
+      setTimeout(() => {
+        el.classList.add('shake-it');
+        setTimeout(() => el.classList.remove('shake-it'), 260);
+      }, 60);
+    }
+
+    let dismissed = false;
+    const dismiss = () => {
+      if (dismissed) return;
+      dismissed = true;
+      el.classList.add('leaving');
+      setTimeout(() => el.remove(), 260);
+    };
+
+    const activate = () => {
+      dismiss();
+      NotifService.markRead(n.id);
+      if (n.target && n.target.page) {
+        Router.push(n.target.page, n.target.params || {});
+      }
+    };
+    el.addEventListener('click', activate);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') activate(); });
+
+    setTimeout(dismiss, 4200);
+  },
+  markRead(id) {
+    state.readNotifs[id] = true;
+    const it = state.notifications.find(x => x.id === id);
+    if (it) it.read = true;
+    save();
+  },
+  unreadCount() {
+    return state.notifications.filter(n => !n.read).length;
+  }
+};
+
+/* 打字机 */
+const Typewriter = {
+  _skip: null,
+  async run(el, text, opts) {
+    opts = opts || {};
+    const speed = opts.speed || 26;
+    el.textContent = '';
+    el.style.minHeight = (el.style.minHeight || '0');
+    return new Promise(resolve => {
+      let i = 0;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        el.textContent = text;
+        Typewriter._skip = null;
+        resolve();
+      };
+      Typewriter._skip = finish;
+      const tick = () => {
+        if (done) return;
+        if (i >= text.length) { finish(); return; }
+        // 仿 bug：偶尔卡顿
+        let step = 1;
+        if (state.settings.bugEnabled && state.settings.bugType && Math.random() < 0.02) {
+          step = 0; // 卡一下
+        }
+        i += step;
+        el.textContent = text.slice(0, i);
+        setTimeout(tick, speed + (step === 0 ? 180 : 0));
+      };
+      tick();
+    });
+  },
+  skip() { if (this._skip) this._skip(); }
+};
+
+/* 光标指引 */
+const CursorGuide = {
+  current: null,
+  show(selector, label) {
+    this.hide();
+    const target = document.querySelector(selector);
+    if (!target) return;
+    const layers = $('#layers');
+    if (!layers) return;
+    const el = document.createElement('div');
+    el.className = 'cursor-guide';
+    el.textContent = '👆';
+    el.setAttribute('aria-hidden', 'true');
+    layers.appendChild(el);
+    this.current = { el, selector };
+    const place = () => {
+      const t = document.querySelector(selector);
+      if (!t) { this.hide(); return; }
+      const r = t.getBoundingClientRect();
+      const appR = $('#app').getBoundingClientRect();
+      const x = r.left - appR.left + r.width / 2 - 16;
+      const y = r.bottom - appR.top + 4;
+      el.style.left = Math.max(4, Math.min(appR.width - 36, x)) + 'px';
+      el.style.top = Math.max(4, Math.min(appR.height - 44, y)) + 'px';
+    };
+    place();
+    setTimeout(place, 60);
+    if (label) {
+      Toast.show(label, 2600);
+    }
+  },
+  hide() {
+    if (this.current) {
+      this.current.el.remove();
+      this.current = null;
+    }
+  }
+};
+
+/* 路由 */
+const Router = {
+  push(page, params) {
+    CursorGuide.hide();
+    state.route.push({ page, params: params || {} });
+    save();
+    render();
+  },
+  pop() {
+    if (state.route.length > 1) {
+      state.route.pop();
+      save();
+      render();
+    }
+  },
+  replace(page, params) {
+    state.route[state.route.length - 1] = { page, params: params || {} };
+    save();
+    render();
+  },
+  root(page) {
+    state.route = [{ page: page || 'home', params: {} }];
+    save();
+    render();
+  },
+  current() { return state.route[state.route.length - 1]; }
+};
+
+/* 信任值 */
+function addTrust(names, delta) {
+  names.forEach(n => {
+    state.trust[n] = (state.trust[n] || 0) + delta;
+  });
+  save();
+}
+function trustNote(names, delta) {
+  const arrow = delta > 0 ? '↑+' : '↓';
+  return '［' + names.join('、') + '信任值' + arrow + (delta > 0 ? delta : delta) + '］';
+}
+
+/* ---------------------------------------------------------------
+   5. AppRegistry —— APP 注册表
+   --------------------------------------------------------------- */
+const AppRegistry = {};
+
+function registerApp(app) {
+  AppRegistry[app.id] = app;
+}
+
+const APP_LIST = [
+  { id: 'messages', name: '消息', icon: '💬' },
+  { id: 'campus', name: '校园通', icon: '🎓' },
+  { id: 'forum', name: '校园论坛', icon: '📋' },
+  { id: 'rules', name: '规则中心', icon: '📕' },
+  { id: 'weather', name: '天气', icon: '🌨️' },
+  { id: 'access', name: '门禁', icon: '🚪' },
+  { id: 'memos', name: '备忘录', icon: '📝' },
+  { id: 'settings', name: '设置', icon: '⚙️' },
+  { id: 'phone', name: '电话', icon: '📞' },
+  { id: 'clock', name: '时钟', icon: '⏰' },
+  { id: 'calendar', name: '日历', icon: '📅' },
+  { id: 'calculator', name: '计算器', icon: '🧮' },
+  { id: 'music', name: '音乐', icon: '🎵' },
+  { id: 'browser', name: '浏览器', icon: '🌐' },
+  { id: 'files', name: '文件', icon: '📁' },
+  { id: 'mail', name: '邮件', icon: '✉️' },
+  { id: 'wallet', name: '钱包', icon: '👛' },
+  { id: 'health', name: '健康', icon: '❤️' },
+  { id: 'recorder', name: '录音', icon: '🎙️' },
+  { id: 'store', name: '应用商店', icon: '🛍️' },
+  { id: 'theme', name: '主题', icon: '🎨' },
+  { id: 'games', name: '游戏中心', icon: '🎮' },
+  { id: 'video', name: '短视频', icon: '📱' },
+  { id: 'news', name: '新闻', icon: '📰' },
+  { id: 'shop', name: '购物', icon: '🛒' },
+  { id: 'food', name: '外卖', icon: '🍜' },
+  { id: 'taxi', name: '打车', icon: '🚕' },
+  { id: 'pay', name: '支付', icon: '💳' },
+  { id: 'social', name: '社交动态', icon: '👥' },
+  { id: 'todo', name: '待办', icon: '✅' },
+  { id: 'translate', name: '翻译', icon: '🔤' },
+  { id: 'podcast', name: '播客', icon: '🎧' },
+  { id: 'read', name: '读书', icon: '📖' },
+  { id: 'scan', name: '扫描', icon: '📷' },
+  { id: 'camera', name: '相机', icon: '📸' }
+];
+
+const DOCK_APPS = ['phone', 'messages', 'campus', 'browser'];
+
+/* ---------------------------------------------------------------
+   6. 通用 UI 辅助
+   --------------------------------------------------------------- */
+function navBar(title, opts) {
+  opts = opts || {};
+  const back = opts.back !== false;
+  return `<div class="navbar">
+    <div class="nav-side">${back ? '<button class="nav-btn chev" data-action="back" aria-label="返回">‹</button>' : ''}</div>
+    <div class="nav-title">${esc(title)}</div>
+    <div class="nav-side right">${opts.right || ''}</div>
+  </div>`;
+}
+
+function simplePage(title, bodyHtml, opts) {
+  opts = opts || {};
+  return {
+    html: `<div class="page">
+      ${navBar(title, opts)}
+      <div class="page-body">${bodyHtml}</div>
+    </div>`
+  };
+}
+
+function appIconHtml(app, opts) {
+  opts = opts || {};
+  const badge = opts.badge ? `<span class="badge">${esc(opts.badge)}</span>` : '';
+  return `<button class="app-item" data-action="open-app" data-app="${esc(app.id)}" aria-label="${esc(app.name)}">
+    <div class="app-icon" style="${opts.noBg ? '' : ''}">${app.icon}${badge}</div>
+    <div class="app-name">${esc(app.name)}</div>
+  </button>`;
+}
+
+/* ---------------------------------------------------------------
+   7. PAGES —— 页面渲染
+   --------------------------------------------------------------- */
+const PAGES = {};
+
+/* ---------- 开场 ---------- */
+const OPENING_TEXT = [
+  '你是渠京第一中学的高二留校学生，陈默。5 月 8 日，寒潮封校，你在宿舍发现室友王晓歌办理休学手续后没带走的手机。校园通里的一切都还活着，除了它的主人。',
+  '继寒潮封校，渠京第一中学校方的 AI 系统「小渠」一改往日的弱智模样。曾经问这问那都只会得到一句"同学不好意思哦，这个问题小渠还不知道答案呢"的 AI 小助手，突然发布了一长串一长串的《寒潮期间宿舍管理条例》。',
+  '管理条例乍一看无比正常，可你在闲暇的仔细阅读中似乎发现了一些不对劲……'
+];
+
+PAGES.boot = () => {
+  return {
+    html: `<div class="page boot" data-action="boot-next">
+      <div class="boot-inner" id="boot-inner"></div>
+      <div class="boot-hint" id="boot-hint">轻触屏幕继续</div>
+    </div>`,
+    mount(root) {
+      const inner = $('#boot-inner', root);
+      let idx = 0;
+      let typing = false;
+
+      const next = async () => {
+        if (typing) { Typewriter.skip(); return; }
+        if (idx >= OPENING_TEXT.length) {
+          flag('openingDone', true);
+          Router.root('lock');
+          return;
+        }
+        typing = true;
+        const p = document.createElement('div');
+        p.className = 'boot-line current';
+        inner.appendChild(p);
+        $$('.boot-line', inner).forEach(x => x.classList.remove('current'));
+        p.classList.add('current');
+        await Typewriter.run(p, OPENING_TEXT[idx], { speed: 24 });
+        typing = false;
+        idx++;
+        if (idx >= OPENING_TEXT.length) {
+          const hint = $('#boot-hint', root);
+          if (hint) hint.textContent = '轻触屏幕，拿起这部手机';
+        }
+      };
+
+      const page = root.querySelector('.boot');
+      page.addEventListener('click', e => {
+        if (e.target.closest('.boot-skip')) return;
+        next();
+      });
+      // 自动开始第一段
+      setTimeout(next, 500);
+    }
+  };
+};
+
+/* ---------- 锁屏 ---------- */
+PAGES.lock = () => {
+  const now = sysNow();
+  const notifs = state.notifications.filter(n => !n.read).slice(0, 3);
+  const notifHtml = notifs.map(n => `
+    <div class="lock-notif" data-action="notif-jump" data-id="${esc(n.id)}">
+      <div class="ln-title">${esc(n.title)}</div>
+      <div class="ln-detail">${esc(n.detail || '')}</div>
+    </div>`).join('');
+
+  return {
+    html: `<div class="page lock-page" id="lock-page">
+      <div class="lock-top">
+        <div class="lock-time">${fmtHM(now)}</div>
+        <div class="lock-date">${now.getMonth() + 1}月${now.getDate()}日 ${WEEK_CN[now.getDay()]}</div>
+      </div>
+      <div class="lock-handwrite">
+        <p>陈默……看到它了么？</p>
+        <p>密码是 1234，打开吧</p>
+        <p>你会知道你想知道的内容</p>
+      </div>
+      <div class="lock-notifs">${notifHtml}</div>
+      <div class="lock-bottom">
+        <div class="lock-hint">上滑解锁</div>
+      </div>
+    </div>`,
+    mount(root) {
+      const page = $('#lock-page', root);
+      let startY = null;
+      let unlocked = false;
+
+      const openPin = () => {
+        if (unlocked) return;
+        unlocked = true;
+        showPin(root);
+      };
+
+      page.addEventListener('pointerdown', e => {
+        if (e.target.closest('.lock-notif')) return;
+        startY = e.clientY;
+      });
+      page.addEventListener('pointerup', e => {
+        if (startY == null) return;
+        const dy = e.clientY - startY;
+        startY = null;
+        if (dy < -50) openPin();
+      });
+      page.addEventListener('pointercancel', () => { startY = null; });
+      // 桌面端点击也可解锁
+      page.addEventListener('click', e => {
+        if (e.target.closest('.lock-notif')) return;
+        if (window.matchMedia('(pointer:fine)').matches) openPin();
+      });
+    }
+  };
+};
+
+function showPin(root) {
+  const container = root.querySelector('.lock-page');
+  if (!container) return;
+  let entered = '';
+  const layer = document.createElement('div');
+  layer.className = 'pin-layer';
+  layer.innerHTML = `
+    <div class="pin-msg" id="pin-msg">输入锁屏密码</div>
+    <div class="pin-dots" id="pin-dots">
+      <i></i><i></i><i></i><i></i>
+    </div>
+    <div class="pin-keys" id="pin-keys">
+      ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="pin-key" data-k="${n}">${n}</button>`).join('')}
+      <button class="pin-key ghost" data-k="cancel">取消</button>
+      <button class="pin-key" data-k="0">0</button>
+      <button class="pin-key ghost" data-k="del">⌫</button>
+    </div>`;
+  container.appendChild(layer);
+
+  const dots = $$('#pin-dots i', layer);
+  const msg = $('#pin-msg', layer);
+
+  const refresh = () => {
+    dots.forEach((d, i) => d.classList.toggle('on', i < entered.length));
+  };
+
+  const fail = () => {
+    const box = $('#pin-dots', layer);
+    box.classList.add('shake');
+    msg.textContent = '密码错误，请重试';
+    entered = '';
+    refresh();
+    vibrate(30);
+    setTimeout(() => box.classList.remove('shake'), 420);
+  };
+
+  const tryUnlock = () => {
+    const pwd = state.settings.lockPassword || '1234';
+    if (entered === pwd) {
+      layer.remove();
+      onUnlockSuccess();
+    } else {
+      fail();
+    }
+  };
+
+  layer.addEventListener('click', e => {
+    const btn = e.target.closest('[data-k]');
+    if (!btn) return;
+    const k = btn.dataset.k;
+    if (k === 'del') { entered = entered.slice(0, -1); refresh(); return; }
+    if (k === 'cancel') { layer.remove(); return; }
+    if (entered.length >= 4) return;
+    entered += k;
+    refresh();
+    vibrate(6);
+    if (entered.length === 4) setTimeout(tryUnlock, 160);
+  });
+}
+
+function onUnlockSuccess() {
+  Router.root('home');
+  if (!flag('unlockedOnce')) {
+    flag('unlockedOnce', true);
+    setTimeout(() => {
+      NotifService.push({
+        id: 'n_memo_first',
+        title: '系统提示（系统消息）',
+        detail: '备忘录有一条新记录',
+        target: { page: 'memos' }
+      });
+    }, 1400);
+  }
+}
+
+/* ---------- 桌面 ---------- */
+PAGES.home = () => {
+  const apps = APP_LIST.map(a => {
+    const badgeCount = state.unread[a.id] || 0;
+    return a;
+  });
+  const perPage = 20;
+  const pages = [];
+  for (let i = 0; i < apps.length; i += perPage) pages.push(apps.slice(i, i + perPage));
+  const unreadMsgs = Object.keys(state.unread).reduce((s, k) => s + (state.unread[k] || 0), 0);
+
+  const gridHtml = pages.map(pg => `
+    <div class="home-grid">
+      ${pg.map(a => {
+        let badge = '';
+        if (a.id === 'messages' && unreadMsgs > 0) badge = unreadMsgs > 99 ? '99+' : String(unreadMsgs);
+        return `<button class="app-item" data-action="open-app" data-app="${esc(a.id)}" aria-label="${esc(a.name)}">
+          <div class="app-icon">${a.icon}${badge ? `<span class="badge">${badge}</span>` : ''}</div>
+          <div class="app-name">${esc(a.name)}</div>
+        </button>`;
+      }).join('')}
+    </div>`).join('');
+
+  const now = sysNow();
+  const w = state.db.weather;
+
+  return {
+    html: `<div class="page home-page">
+      <div class="home-widget">
+        <div>
+          <div class="w-time">${fmtHM(now)}</div>
+          <div class="w-date">${now.getMonth() + 1}月${now.getDate()}日 ${WEEK_CN[now.getDay()]}</div>
+        </div>
+        <div class="w-right">
+          <div class="w-temp">${w.now.temp}°</div>
+          <div class="w-desc">${esc(w.now.desc)} · 寒潮红色预警</div>
+        </div>
+      </div>
+      <div class="home-search" data-action="open-search">
+        <span>🔍</span><span>搜索 App、联系人、设置</span>
+      </div>
+      <div class="home-pages" id="home-pages">${gridHtml}</div>
+      <div class="page-dots" id="home-dots">${pages.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="dock">
+        ${DOCK_APPS.map(id => {
+          const a = APP_LIST.find(x => x.id === id);
+          if (!a) return '';
+          return `<button class="app-item" data-action="open-app" data-app="${esc(a.id)}" aria-label="${esc(a.name)}">
+            <div class="app-icon">${a.icon}</div>
+            <div class="app-name">${esc(a.name)}</div>
+          </button>`;
+        }).join('')}
+      </div>
+    </div>`,
+    mount(root) {
+      const hp = $('#home-pages', root);
+      const dots = $$('#home-dots i', root);
+      if (hp) {
+        hp.addEventListener('scroll', () => {
+          const idx = Math.round(hp.scrollLeft / hp.clientWidth);
+          dots.forEach((d, i) => d.classList.toggle('on', i === idx));
+        }, { passive: true });
+      }
+      // 长按抖动
+      let pressTimer = null;
+      root.addEventListener('pointerdown', e => {
+        const it = e.target.closest('.app-item');
+        if (!it) return;
+        pressTimer = setTimeout(() => {
+          document.body.classList.add('jiggle');
+          vibrate(20);
+          setTimeout(() => document.body.classList.remove('jiggle'), 1200);
+        }, 650);
+      });
+      ['pointerup', 'pointercancel', 'pointermove'].forEach(ev => {
+        root.addEventListener(ev, () => { clearTimeout(pressTimer); });
+      });
+    }
+  };
+};
+
+/* ---------- 全局搜索 ---------- */
+PAGES.search = () => {
+  const apps = APP_LIST;
+  return {
+    html: `<div class="page">
+      ${navBar('搜索', { right: '<button class="nav-btn" data-action="home">完成</button>' })}
+      <div class="page-body">
+        <div style="padding:0 var(--sp-4) var(--sp-3);">
+          <input class="dev-input" id="global-search" placeholder="搜索 App、联系人、设置…" autocomplete="off">
+        </div>
+        <div id="search-results"></div>
+      </div>
+    </div>`,
+    mount(root) {
+      const input = $('#global-search', root);
+      const results = $('#search-results', root);
+      const renderList = q => {
+        const kw = (q || '').trim().toLowerCase();
+        let html = '';
+        const matchedApps = apps.filter(a => !kw || a.name.toLowerCase().includes(kw));
+        if (matchedApps.length) {
+          html += '<div class="sec-title">应用</div><div class="card">';
+          html += matchedApps.map(a => `<div class="row" data-action="open-app" data-app="${esc(a.id)}">
+            <div class="avatar">${a.icon}</div>
+            <div class="r-main"><div class="r-title">${esc(a.name)}</div></div>
+            <span class="chev-r">›</span>
+          </div>`).join('');
+          html += '</div>';
+        }
+        const contacts = state.db.contacts.filter(c => !c.hidden);
+        const matchedC = contacts.filter(c => !kw || c.name.toLowerCase().includes(kw));
+        if (matchedC.length) {
+          html += '<div class="sec-title">联系人</div><div class="card">';
+          html += matchedC.map(c => `<div class="row" data-action="open-contact" data-id="${esc(c.id)}">
+            <div class="avatar round">${esc(c.avatar)}</div>
+            <div class="r-main"><div class="r-title">${esc(c.name)}</div><div class="r-sub">${esc(c.note || '')}</div></div>
+            <span class="chev-r">›</span>
+          </div>`).join('');
+          html += '</div>';
+        }
+        if (!html) html = '<div class="empty">没有找到相关结果</div>';
+        results.innerHTML = html;
+      };
+      renderList('');
+      input.addEventListener('input', () => renderList(input.value));
+      setTimeout(() => input.focus(), 120);
+    }
+  };
+};
+
+/* ---------- 消息列表 ---------- */
+PAGES.messages = () => {
+  const chats = Object.values(state.db.chats)
+    .filter(c => c.type !== 'self' || c.id === 'wxg')
+    .filter(c => c.joined !== false);
+
+  // 排序：有最后消息的按时间倒序
+  chats.sort((a, b) => {
+    const la = lastMsgTime(a), lb = lastMsgTime(b);
+    return lb.localeCompare(la);
+  });
+
+  const pendingFR = (state.db.friendRequests || []).filter(f => f.status === 'pending');
+
+  const rows = chats.map(c => {
+    const last = c.messages[c.messages.length - 1];
+    const preview = last ? (last.type === 'card' ? '[卡片] ' + last.desc : (last.text || '')) : '';
+    const unread = state.unread[c.id] || 0;
+    return `<div class="row" data-action="open-chat" data-id="${esc(c.id)}">
+      <div class="avatar ${c.type === 'group' ? '' : 'round'}">${esc(c.avatar)}</div>
+      <div class="r-main">
+        <div class="r-title">${esc(c.name)}</div>
+        <div class="r-sub">${esc(preview)}</div>
+      </div>
+      <div class="r-right">
+        ${unread ? `<span class="badge">${unread > 99 ? '99+' : unread}</span>` : `<span class="txt-3 txt-xs">${esc(shortTime(last ? last.time : ''))}</span>`}
+      </div>
+    </div>`;
+  }).join('');
+
+  const frRow = pendingFR.length ? `<div class="row" data-action="open-friend-requests">
+      <div class="avatar round">➕</div>
+      <div class="r-main"><div class="r-title">新的朋友</div><div class="r-sub">${esc(pendingFR.length + ' 条待处理')}</div></div>
+      <div class="r-right"><span class="badge">${pendingFR.length}</span></div>
+    </div>` : '';
+
+  return {
+    html: `<div class="page">
+      ${navBar('消息', {
+        back: true,
+        right: '<button class="nav-btn" data-action="open-contacts" aria-label="通讯录">通讯录</button>'
+      })}
+      <div class="page-body">
+        <div class="card" style="margin-top:var(--sp-3)">
+          ${frRow}
+          ${rows}
+        </div>
+        <div class="empty txt-xs">寒潮期间，校外通讯已被限制</div>
+      </div>
+    </div>`
+  };
+};
+
+function lastMsgTime(c) {
+  if (!c.messages || !c.messages.length) return '1970-01-01 00:00';
+  return c.messages[c.messages.length - 1].time || '1970-01-01 00:00';
+}
+function shortTime(t) {
+  if (!t) return '';
+  const parts = String(t).split(' ');
+  return parts[1] || t;
+}
+
+/* ---------- 聊天页 ---------- */
+PAGES.chat = (params) => {
+  const cid = params.id;
+  const chat = state.db.chats[cid];
+  if (!chat) {
+    return simplePage('会话不存在', '<div class="empty">该会话不存在或已被删除。</div>');
+  }
+  // 进入会话清红点
+  state.unread[cid] = 0;
+  save();
+
+  let msgsHtml = '';
+  let lastTime = '';
+  (chat.messages || []).forEach(m => {
+    if (m.type === 'system') {
+      msgsHtml += `<div class="msg-sys">${esc(m.text)}</div>`;
+      return;
+    }
+    if (m.type === 'card') {
+      msgsHtml += `<div class="msg">
+        <div class="msg-av">${esc(chat.avatar)}</div>
+        <div class="msg-wrap">
+          <div class="msg-name">${esc(m.title)}</div>
+          <div class="gzh-card" data-action="gzh-card">
+            <div class="g-title">${esc(m.title)}</div>
+            <div class="g-desc">${esc(m.desc)}</div>
+            <div class="g-time">${esc(m.time)}</div>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+    const isMe = m.from === 'me';
+    const showName = chat.type === 'group' && !isMe;
+    let textHtml = esc(m.text || '');
+    if (m.link) {
+      textHtml = textHtml.replace(esc(m.link.text),
+        `<span class="link" data-action="jump" data-page="${esc(m.link.page)}" data-params="${esc(JSON.stringify(m.link.params || {}))}">${esc(m.link.text)}</span>`);
+    }
+    msgsHtml += `<div class="msg ${isMe ? 'me' : ''}">
+      <div class="msg-av">${isMe ? '🫥' : esc(chat.type === 'group' ? (m.from || '?').slice(0, 1) : chat.avatar)}</div>
+      <div class="msg-wrap">
+        ${showName ? `<div class="msg-name">${esc(m.from)}</div>` : ''}
+        <div class="bubble">${textHtml}</div>
+        <div class="msg-time">${esc(m.time || '')}</div>
+      </div>
+    </div>`;
+  });
+
+  // 输入区或选项区
+  let inputArea;
+  if (state.choice && state.choice.chatId === cid) {
+    inputArea = `<div class="choice-bar" id="choice-bar">
+      ${state.choice.options.map(o => `<button class="choice-btn" data-action="choose" data-key="${esc(o.k)}">${esc(o.label)}</button>`).join('')}
+    </div>`;
+  } else if (chat.type === 'self' || chat.silent) {
+    inputArea = `<div class="chat-input"><div class="input-fake dead">发送消息</div></div>`;
+  } else {
+    inputArea = `<div class="chat-input"><div class="input-fake" data-action="send-blocked" data-chat="${esc(cid)}">发送消息…</div></div>`;
+  }
+
+  return {
+    html: `<div class="page">
+      ${navBar(chat.name, { back: true, right: chat.type === 'group' ? `<button class="nav-btn" data-action="chat-info" data-id="${esc(cid)}">···</button>` : '' })}
+      <div class="page-body chat-body" id="chat-body">${msgsHtml || '<div class="empty">暂无消息</div>'}</div>
+      ${inputArea}
+    </div>`,
+    mount(root) {
+      const body = $('#chat-body', root);
+      if (body) body.scrollTop = body.scrollHeight;
+      onOpenChat(cid);
+    }
+  };
+};
+
+function refreshChat(cid) {
+  const cur = Router.current();
+  if (cur.page === 'chat' && cur.params.id === cid) {
+    render();
+  }
+}
+
+function pushMsg(cid, msg) {
+  const chat = state.db.chats[cid];
+  if (!chat) return;
+  if (!chat.messages) chat.messages = [];
+  const m = Object.assign({ id: uid('msg') }, msg);
+  chat.messages.push(m);
+  if (msg.from !== 'me' && msg.type !== 'system') {
+    const cur = Router.current();
+    if (!(cur.page === 'chat' && cur.params.id === cid)) {
+      state.unread[cid] = (state.unread[cid] || 0) + 1;
+    }
+  }
+  save();
+  return m;
+}
+
+async function meSay(cid, text, delay) {
+  await sleep(delay == null ? 700 : delay);
+  pushMsg(cid, { from: 'me', text, time: storyTime() });
+  refreshChat(cid);
+}
+async function themSay(cid, name, text, delay) {
+  await sleep(delay == null ? 900 : delay);
+  pushMsg(cid, { from: name, text, time: storyTime() });
+  refreshChat(cid);
+}
+async function sysNote(cid, text, delay) {
+  await sleep(delay == null ? 600 : delay);
+  pushMsg(cid, { type: 'system', text, time: storyTime() });
+  refreshChat(cid);
+}
+
+/* ---------- 通讯录 ---------- */
+PAGES.contacts = () => {
+  const contacts = state.db.contacts.filter(c => !c.hidden);
+  const groups = [
+    { title: '室友 / 同学', ids: ['dx', 'ls', 'zx', 'xq', 'sm', 'sq', 'zxx'] }
+  ];
+  const listHtml = contacts.map(c => `
+    <div class="row" data-action="open-contact" data-id="${esc(c.id)}">
+      <div class="avatar round">${esc(c.avatar)}</div>
+      <div class="r-main"><div class="r-title">${esc(c.name)}</div><div class="r-sub">${esc(c.note || '')}</div></div>
+      <span class="chev-r">›</span>
+    </div>`).join('');
+
+  return {
+    html: `<div class="page">
+      ${navBar('通讯录', { right: '<button class="nav-btn" data-action="open-friend-requests">新的朋友</button>' })}
+      <div class="page-body">
+        <div class="card" style="margin-top:var(--sp-3)">${listHtml}</div>
+      </div>
+    </div>`
+  };
+};
+
+/* ---------- 联系人资料 ---------- */
+PAGES.contact = (params) => {
+  const c = state.db.contacts.find(x => x.id === params.id);
+  if (!c) return simplePage('联系人', '<div class="empty">找不到该联系人</div>');
+  const hasMoments = !!(state.db.moments && state.db.moments[params.id]);
+  return {
+    html: `<div class="page">
+      ${navBar('详细资料')}
+      <div class="page-body">
+        <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;">
+          <div class="avatar round" style="width:72px;height:72px;font-size:34px;margin:0 auto;">${esc(c.avatar)}</div>
+          <div style="font-size:var(--fs-l);font-weight:600;margin-top:var(--sp-3);">${esc(c.name)}</div>
+          <div class="txt-2 txt-s" style="margin-top:4px;">${esc(c.note || '')}</div>
+        </div>
+        <div class="card">
+          ${hasMoments ? `<div class="row" data-action="open-moments" data-id="${esc(c.id)}">
+            <div class="avatar" style="background:var(--c-accent-soft);">🖼️</div>
+            <div class="r-main"><div class="r-title">朋友圈</div></div>
+            <span class="chev-r">›</span>
+          </div>` : ''}
+          <div class="row" data-action="open-chat" data-id="${esc(c.id)}">
+            <div class="avatar" style="background:var(--c-accent-soft);">💬</div>
+            <div class="r-main"><div class="r-title">发消息</div></div>
+            <span class="chev-r">›</span>
+          </div>
+        </div>
+        <div class="px4 txt-xs txt-3 center mt4">寒潮封校期间，校外通讯已被限制。</div>
+      </div>
+    </div>`
+  };
+};
+
+/* ---------- 朋友圈 ---------- */
+PAGES.moments = (params) => {
+  const list = (state.db.moments && state.db.moments[params.id]) || [];
+  const c = state.db.contacts.find(x => x.id === params.id);
+  const items = list.map(m => `
+    <div class="card" style="padding:var(--sp-4);">
+      <div class="flex ac gap2" style="min-width:0;">
+        <div class="avatar round" style="width:36px;height:36px;font-size:18px;">${esc(c ? c.avatar : '👤')}</div>
+        <div class="r-main" style="min-width:0;">
+          <div class="bold txt-s">${esc(c ? c.name : '')}</div>
+          <div class="txt-xs txt-3">${esc(m.time)}</div>
+        </div>
+      </div>
+      <div class="wrap" style="margin-top:var(--sp-3);font-size:14.5px;line-height:1.6;">${esc(m.text)}</div>
+      ${m.img ? `<div style="margin-top:var(--sp-3);height:110px;border-radius:var(--r-m);background:var(--c-card-2);display:flex;align-items:center;justify-content:center;font-size:40px;">${esc(m.img)}</div>` : ''}
+      <div class="txt-xs txt-3" style="margin-top:var(--sp-3);">♥ ${esc(String(m.likes || 0))}　·　只读时间线</div>
+    </div>`).join('');
+  return {
+    html: `<div class="page">
+      ${navBar((c ? c.name : '') + ' 的朋友圈')}
+      <div class="page-body" style="padding-top:var(--sp-3);">${items || '<div class="empty">暂无内容</div>'}</div>
+    </div>`
+  };
+};
+
+/* ---------- 好友申请 ---------- */
+PAGES.friendRequests = () => {
+  const list = state.db.friendRequests || [];
+  const items = list.map(f => {
+    const st = f.status;
+    return `<div class="card" style="padding:var(--sp-4);">
+      <div class="flex ac gap3" style="min-width:0;">
+        <div class="avatar round">${esc(f.avatar)}</div>
+        <div class="r-main" style="min-width:0;">
+          <div class="bold">${esc(f.from)}</div>
+          <div class="txt-s txt-2 wrap">${esc(f.text)}</div>
+          <div class="txt-xs txt-3" style="margin-top:2px;">${esc(f.time)}</div>
+        </div>
+        <div class="flex gap2" style="flex:0 0 auto;">
+          ${st === 'pending'
+            ? `<button class="btn sm" data-action="fr-accept" data-id="${esc(f.id)}">通过</button>
+               <button class="btn ghost sm" data-action="fr-ignore" data-id="${esc(f.id)}">忽略</button>`
+            : `<span class="tag gray">${st === 'accepted' ? '已通过' : '已忽略'}</span>`}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  return {
+    html: `<div class="page">
+      ${navBar('新的朋友')}
+      <div class="page-body" style="padding-top:var(--sp-3);">${items || '<div class="empty">暂无好友申请</div>'}</div>
+    </div>`
+  };
+};
+
+/* ---------- 论坛 ---------- */
+let forumBoard = 'gossip';
+PAGES.forum = () => {
+  const board = forumBoard;
+  const boards = state.db.forum.boards;
+  const curBoard = boards.find(b => b.id === board) || boards[0];
+  const posts = state.db.forum.posts.filter(p => p.board === board);
+  const tabs = boards.map(b => `<button class="ftab ${b.id === board ? 'on' : ''}" data-action="forum-board" data-id="${esc(b.id)}">${esc(b.name)}${b.hot ? ' 🔥' : ''}</button>`).join('');
+  const postHtml = posts.map(p => `
+    <div class="post-item" data-action="open-post" data-id="${esc(p.id)}">
+      <div class="post-head">
+        ${p.pinned ? '<span class="tag">置顶</span>' : ''}
+        ${p.hot ? '<span class="tag hot">热度飙升</span>' : ''}
+        ${p.locked ? '<span class="tag gray">禁止回复</span>' : ''}
+        <span class="post-author">${esc(p.author)}</span>
+      </div>
+      <div class="post-title">${esc(p.title)}</div>
+      <div class="post-meta">
+        <span>${esc(p.time)}</span>
+        <span>${p.floors.length} 楼</span>
+      </div>
+    </div>`).join('');
+
+  return {
+    html: `<div class="page">
+      ${navBar('校园论坛', { right: '<button class="nav-btn" data-action="forum-post-tip">发帖</button>' })}
+      <div class="forum-tabs">${tabs}</div>
+      <div class="page-body">
+        ${curBoard.hot ? '<div style="padding:0 var(--sp-4) var(--sp-2);"><span class="tag hot">热度飙升</span></div>' : ''}
+        ${postHtml || '<div class="empty">本版块暂无帖子</div>'}
+        <div class="empty txt-xs">校园论坛 · 请文明发言</div>
+      </div>
+    </div>`
+  };
+};
+
+PAGES.forumPost = (params) => {
+  const p = state.db.forum.posts.find(x => x.id === params.id);
+  if (!p) return simplePage('帖子', '<div class="empty">帖子已被删除</div>');
+  const floors = p.floors.map(f => `
+    <div class="floor">
+      <div class="floor-head">
+        <span class="floor-user">${esc(f.user)}</span>
+        <span class="floor-num">${f.n}楼</span>
+      </div>
+      <div class="floor-body">
+        ${f.quote ? `<span class="quote">回复 @${esc(f.quote)}：</span>` : ''}${esc(f.text)}
+      </div>
+    </div>`).join('');
+
+  return {
+    html: `<div class="page">
+      ${navBar('帖子详情')}
+      <div class="page-body">
+        <div class="notice-doc" style="padding:var(--sp-4);">
+          <div class="post-head" style="margin-bottom:var(--sp-2);">
+            ${p.hot ? '<span class="tag hot">热度飙升</span>' : ''}
+            ${p.pinned ? '<span class="tag">置顶</span>' : ''}
+            <span class="post-author">楼主：${esc(p.author)}</span>
+          </div>
+          <div style="font-size:16px;font-weight:700;line-height:1.5;overflow-wrap:anywhere;">${esc(p.title)}</div>
+          <div class="post-meta" style="margin-top:var(--sp-2);"><span>${esc(p.time)}</span></div>
+        </div>
+        <div class="card" style="padding:0;">${floors}</div>
+        ${p.locked ? `<div class="locked-tip">本帖已被管理员“${esc(p.lockedBy || 'zhou')}”设置为“禁止回复”</div>` : ''}
+      </div>
+    </div>`,
+    mount() {
+      if (!p) return;
+      if (p.id === 'p1' && !flag('readPost1')) {
+        setTimeout(() => {
+          flag('readPost1', true);
+          NotifService.push({
+            id: 'n_forum_msg',
+            title: '北苑留校女生群有新消息',
+            detail: '临爽：我靠别搞啊，有点吓人了',
+            target: { page: 'chat', params: { id: 'by' } }
+          });
+        }, 3200);
+      }
+    }
+  };
+};
+
+/* ---------- 系统公告 ---------- */
+PAGES.notice = () => {
+  const n = state.db.notice;
+  const secs = n.sections.map(s => `
+    <div class="notice-sec ${s.red ? 'red' : ''}">
+      <b>${esc(s.no)}</b>　${esc(s.text)}
+    </div>`).join('');
+  return {
+    html: `<div class="page">
+      ${navBar('系统公告')}
+      <div class="page-body">
+        <div class="notice-doc">
+          <h2>${esc(n.title)}</h2>
+          <div class="notice-meta">
+            ${esc(n.meta.pub)}<br>
+            发布单位：${esc(n.meta.unit)}<br>
+            文号：${esc(n.meta.doc)}<br>
+            发布日期：${esc(n.meta.date)}
+          </div>
+          ${secs}
+          <div class="notice-sign">${esc(n.sign).replace(/\n/g, '<br>')}</div>
+        </div>
+        <div class="px4 txt-xs txt-3 center" style="padding-bottom:var(--sp-6);">本公告由小渠自动发布 · 请勿转发</div>
+      </div>
+    </div>`,
+    mount() {
+      if (!flag('readNotice')) {
+        setTimeout(() => {
+          flag('readNotice', true);
+          scene8();
+        }, 3000);
+      }
+    }
+  };
+};
+
+/* ---------- 规则中心 ---------- */
+PAGES.rules = () => {
+  const vs = state.db.rules.versions;
+  const cards = vs.map(v => `
+    <div class="rule-card" data-action="open-rule" data-id="${esc(v.id)}">
+      <div class="rc-head">
+        <div class="rc-title">${esc(v.name)}</div>
+        <span class="tag">${esc(v.version)}</span>
+      </div>
+      <div class="txt-xs txt-3" style="margin-top:6px;">生效时间：${esc(v.effective)}</div>
+      <div class="txt-xs txt-2" style="margin-top:4px;">共 ${v.items.length} 条 · 点击查看</div>
+    </div>`).join('');
+  return {
+    html: `<div class="page">
+      ${navBar('规则中心')}
+      <div class="page-body" style="padding-top:var(--sp-3);">
+        ${cards}
+        <div class="px4 txt-xs txt-3 center mt4">规则原文由校方维护，学生不可编辑。</div>
+      </div>
+    </div>`
+  };
+};
+
+PAGES.ruleDetail = (params) => {
+  const v = state.db.rules.versions.find(x => x.id === params.id);
+  if (!v) return simplePage('规则', '<div class="empty">规则不存在</div>');
+  const items = v.items.map((it, i) => {
+    const key = v.id + '_' + i;
+    const marked = state.markedRules[key];
+    return `<div class="rule-item ${it.abn ? 'abn' : ''}">
+      <span class="rn">${esc(String(it.n))}.</span>${esc(it.text)}
+      <div><button class="mark-btn ${marked ? 'on' : ''}" data-action="mark-rule" data-key="${esc(key)}">${marked ? '★ 已标记' : '☆ 标记'}</button></div>
+    </div>`;
+  }).join('');
+  return {
+    html: `<div class="page">
+      ${navBar(v.name)}
+      <div class="page-body">
+        <div class="card" style="padding:var(--sp-4);margin-top:var(--sp-3);">
+          <div class="txt-s txt-2">版本 ${esc(v.version)} · 生效 ${esc(v.effective)}</div>
+          ${items}
+        </div>
+        <div class="px4 txt-xs txt-3 center">普通学生仅可标记与记录，不可编辑规则原文。</div>
+      </div>
+    </div>`
+  };
+};
+
+/* ---------- 天气 ---------- */
+PAGES.weather = () => {
+  const w = state.db.weather;
+  const hours = w.hourly.map(h => `<div class="hour-cell ${h.abn ? 'abn' : ''}">
+      <div class="t">${esc(h.t)}</div>
+      <div class="v">${h.v}°</div>
+    </div>`).join('');
+  const hist = w.history.map(h => `<div class="data-row"><span class="k">${esc(h.d)}</span><span class="v">${h.high}° / ${h.low}°</span></div>`).join('');
+  return {
+    html: `<div class="page">
+      ${navBar('天气')}
+      <div class="page-body">
+        <div class="weather-hero">
+          <div class="w-city">${esc(w.city)}</div>
+          <div class="w-big">${w.now.temp}°</div>
+          <div class="w-cond">${esc(w.now.desc)}</div>
+          <div class="w-extra">体感 ${w.now.feels}° · 湿度 ${esc(w.now.hum)} · ${esc(w.now.wind)}</div>
+        </div>
+        <div class="alert-box">
+          <b>${esc(w.alert.title)}</b><br>${esc(w.alert.text)}
+        </div>
+        <div class="sec-title">逐小时预报</div>
+        <div class="hourly">${hours}</div>
+        <div class="sec-title">历史气温</div>
+        <div class="card">${hist}</div>
+        <div class="px4 txt-xs txt-3 center">更新时间：${esc(w.updated)}</div>
+      </div>
+    </div>`
+  };
+};
+
+/* ---------- 门禁 ---------- */
+let accessFilter = '全部';
+PAGES.access = () => {
+  const a = state.db.access;
+  const tabs = a.buildings.map(b => `<button class="ftab ${b === accessFilter ? 'on' : ''}" data-action="access-filter" data-id="${esc(b)}">${esc(b)}</button>`).join('');
+  const recs = a.records.filter(r => accessFilter === '全部' || r.building === accessFilter);
+  const rows = recs.map(r => `
+    <div class="data-row">
+      <span class="k" style="min-width:0;">${esc(r.building)} · ${esc(r.door)}<br><span class="txt-xs txt-3">${esc(r.time)}</span></span>
+      <span class="v">${esc(r.name)}<br><span class="txt-xs ${r.result === '异常' ? 'txt-danger' : 'txt-3'}">${esc(r.result)}</span></span>
+    </div>`).join('');
+  return {
+    html: `<div class="page">
+      ${navBar('宿舍门禁')}
+      <div class="forum-tabs">${tabs}</div>
+      <div class="page-body">
+        <div class="card">${rows || '<div class="empty">暂无记录</div>'}</div>
+        <div class="px4 txt-xs txt-3 center mt4">数据来自 7 号楼门禁系统</div>
+      </div>
+    </div>`
+  };
+};
+
+/* ---------- 备忘录 ---------- */
+PAGES.memos = () => {
+  const items = state.db.memos.map(m => `
+    <div class="memo-item" data-action="open-memo" data-id="${esc(m.id)}">
+      <div class="memo-title">${esc(m.title)}</div>
+      <div class="memo-preview">${esc(m.content)}</div>
+      <div class="memo-meta">
+        <span>${esc(m.time)}</span>
+        ${m.type === 'locked' ? '<span class="tag gray">已锁定</span>' : ''}
+        ${m.type === 'board' ? '<span class="tag">推理板</span>' : ''}
+        ${m.type === 'auto' ? '<span class="tag">自动记录</span>' : ''}
+      </div>
+    </div>`).join('');
+  return {
+    html: `<div class="page">
+      ${navBar('备忘录')}
+      <div class="page-body" style="padding-top:var(--sp-3);">
+        ${items}
+        <div class="px4 txt-xs txt-3 center mt4">玩家笔记以自动记录方式生成，不可自由编辑。</div>
+      </div>
+    </div>`
+  };
+};
+
+PAGES.memoDetail = (params) => {
+  const m = state.db.memos.find(x => x.id === params.id);
+  if (!m) return simplePage('备忘录', '<div class="empty">笔记不存在</div>');
+  const isLocked = m.type === 'locked' && !state.devUnlocked;
+  return {
+    html: `<div class="page">
+      ${navBar(m.title)}
+      <div class="page-body">
+        ${isLocked
+          ? '<div class="empty">🔒 该笔记已被锁定，无法查看正文。</div>'
+          : `<div class="typewriter-area" id="memo-tw"></div>
+             <div class="px4" style="padding-bottom:var(--sp-6);">
+               <button class="btn ghost block" data-action="tw-skip">跳过打字</button>
+             </div>`}
+        <div class="px4 txt-xs txt-3 center">${esc(m.time)}</div>
+      </div>
+    </div>`,
+    mount(root) {
+      if (isLocked) return;
+      const el = $('#memo-tw', root);
+      if (!el) return;
+      Typewriter.run(el, m.content, { speed: 30 }).then(() => {
+        if (m.id === 'memo_open' && !flag('memoRead')) {
+          flag('memoRead', true);
+          setTimeout(() => {
+            CursorGuide.show('[data-app="messages"]', '去看看消息吧');
+          }, 600);
+        }
+      });
+    }
+  };
+};
+
+/* ---------- 校园通 ---------- */
+PAGES.campus = () => {
+  const c = state.db.campus;
+  const checkins = c.checkins.map(k => `<div class="data-row">
+      <span class="k">${esc(k.date)} ${esc(k.time)}</span>
+      <span class="v ${k.result === '异常' ? 'txt-danger' : ''}">${esc(k.result)} · ${esc(k.loc)}</span>
+    </div>`).join('');
+  const courses = c.courses.map(x => `<div class="data-row"><span class="k">${esc(x.time)}</span><span class="v">${esc(x.name)}<br><span class="txt-xs txt-3">${esc(x.room)}</span></span></div>`).join('');
+  const repairs = c.repairs.map(r => `<div class="data-row"><span class="k">${esc(r.title)}<br><span class="txt-xs txt-3">${esc(r.time)}</span></span><span class="v">${esc(r.status)}</span></div>`).join('');
+  const bills = c.bills.map(b => `<div class="data-row"><span class="k">${esc(b.title)}</span><span class="v">${esc(b.amount)} · ${esc(b.status)}</span></div>`).join('');
+
+  return {
+    html: `<div class="page">
+      ${navBar('校园通')}
+      <div class="page-body">
+        <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-4);">
+          <div class="flex ac gap3" style="min-width:0;">
+            <div class="avatar round" style="width:56px;height:56px;font-size:26px;">🎓</div>
+            <div class="r-main" style="min-width:0;">
+              <div class="bold">${esc(c.student.name)}</div>
+              <div class="txt-s txt-2 wrap">${esc(c.student.dept)} · ${esc(c.student.dorm)}</div>
+              <div class="txt-xs txt-3">学号 ${esc(c.student.id)}</div>
+            </div>
+            <span class="tag gray">${esc(c.student.status)}</span>
+          </div>
+        </div>
+        <div class="sec-title">健康打卡</div>
+        <div class="card">${checkins}</div>
+        <div class="sec-title">今日课表</div>
+        <div class="card">${courses}</div>
+        <div class="sec-title">报修工单</div>
+        <div class="card">${repairs}</div>
+        <div class="sec-title">缴费</div>
+        <div class="card">${bills}</div>
+        <div class="sec-title">校历</div>
+        <div class="card">${c.calendar.map(x => `<div class="data-row"><span class="k">${esc(x.date)}</span><span class="v">${esc(x.text)}</span></div>`).join('')}</div>
+      </div>
+    </div>`
+  };
+};
+
+/* ---------- 设置 ---------- */
+PAGES.settings = () => {
+  return {
+    html: `<div class="page">
+      ${navBar('设置')}
+      <div class="page-body">
+        <div class="card" style="margin-top:var(--sp-3);">
+          <div class="row" data-action="set-time">
+            <div class="r-main"><div class="r-title">日期与时间</div><div class="r-sub">${esc(sysTimeStr())}</div></div>
+            <span class="chev-r">›</span>
+          </div>
+          <div class="row" data-action="toggle-theme">
+            <div class="r-main"><div class="r-title">深色模式</div></div>
+            <span class="r-right">${state.theme === 'dark' ? '已开启' : '已关闭'}</span>
+          </div>
+          <div class="row" data-action="toggle-vibrate">
+            <div class="r-main"><div class="r-title">触感反馈</div></div>
+            <span class="r-right">${state.settings.vibrate ? '开' : '关'}</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row" data-action="open-dev-gate">
+            <div class="r-main"><div class="r-title">关于本机</div><div class="r-sub">QuOS 3.2.1 · 点击查看</div></div>
+            <span class="chev-r">›</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row" data-action="factory-reset">
+            <div class="r-main"><div class="r-title txt-danger">恢复出厂设置</div><div class="r-sub">高风险操作，将清除本机全部数据</div></div>
+            <span class="chev-r">›</span>
+          </div>
+        </div>
+        <div class="px4 txt-xs txt-3 center mt4">本设备属于：${esc(DATA.device.owner)}</div>
+        <div style="height:var(--sp-6)"></div>
+      </div>
+    </div>`
+  };
+};
+
+PAGES.about = () => {
+  return {
+    html: `<div class="page">
+      ${navBar('关于本机')}
+      <div class="page-body">
+        <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;">
+          <div style="font-size:44px;">📱</div>
+          <div style="font-size:var(--fs-l);font-weight:600;margin-top:var(--sp-3);">${esc(DATA.device.model)}</div>
+          <div class="txt-s txt-2" style="margin-top:4px;">${esc(DATA.device.system)}</div>
+          <div class="txt-xs txt-3" id="version-label" style="margin-top:var(--sp-4);cursor:pointer;user-select:none;">版本 ${esc(DATA.version)}</div>
+        </div>
+        <div class="card">
+          <div class="data-row"><span class="k">设备名称</span><span class="v">${esc(DATA.device.owner)}的手机</span></div>
+          <div class="data-row"><span class="k">存储</span><span class="v">64 GB · 已用 21.4 GB</span></div>
+          <div class="data-row"><span class="k">序列号</span><span class="v">QZ2023A0412</span></div>
+        </div>
+        <div class="px4 txt-xs txt-3 center mt4">轻触版本号可查看详情</div>
+      </div>
+    </div>`,
+    mount(root) {
+      const label = $('#version-label', root);
+      let clicks = 0;
+      let timer = null;
+      if (!label) return;
+      label.addEventListener('click', () => {
+        clicks++;
+        clearTimeout(timer);
+        timer = setTimeout(() => { clicks = 0; }, 900);
+        if (clicks >= 7) {
+          clicks = 0;
+          promptDevPassword();
+        }
+      });
+    }
+  };
+};
+
+async function promptDevPassword() {
+  const input = window.prompt('请输入开发者密码');
+  if (input == null) return;
+  if (input === (state.settings.devPassword || '202380')) {
+    state.devUnlocked = true;
+    save();
+    Toast.show('开发者面板已解锁');
+    Router.push('devPanel');
+  } else {
+    Toast.show('密码错误');
+  }
+}
+
+/* ---------- 系统时间设置 ---------- */
+PAGES.setTime = () => {
+  const now = sysNow();
+  const dateVal = fmtYMD(now);
+  const timeVal = fmtHM(now);
+  return {
+    html: `<div class="page">
+      ${navBar('日期与时间')}
+      <div class="page-body">
+        <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-4);">
+          <div class="dev-label">日期</div>
+          <input class="dev-input" type="date" id="set-date" value="${dateVal}">
+          <div class="dev-label">时间</div>
+          <input class="dev-input" type="time" id="set-time-input" value="${timeVal}">
+          <button class="btn block mt4" data-action="apply-time">应用</button>
+        </div>
+        <div class="px4 txt-xs txt-3 center mt3">修改系统时间可能影响门禁、天气与打卡数据。</div>
+      </div>
+    </div>`
+  };
+};
+
+/* ---------- 开发者面板 ---------- */
+PAGES.devPanel = () => {
+  if (!state.devUnlocked) {
+    return simplePage('开发者面板', '<div class="empty">无权限访问。</div>');
+  }
+  return {
+    html: `<div class="page">
+      ${navBar('开发者面板', { right: '<button class="nav-btn" data-action="home">退出</button>' })}
+      <div class="page-body" style="padding:var(--sp-3);">
+        <div class="card" style="padding:var(--sp-4);">
+          <div class="bold">数据总览</div>
+          <div class="txt-xs txt-2 mt2 wrap">
+            章节：${esc(String(flag('chapter') || 0))}　信任值条目：${Object.keys(state.trust).length}　
+            通知：${state.notifications.length}　已读：${Object.keys(state.readNotifs).length}　
+            会话：${Object.keys(state.db.chats).length}　帖子：${state.db.forum.posts.length}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" data-action="dev-export">
+            <div class="r-main"><div class="r-title">导出存档 JSON</div></div>
+            <span class="chev-r">›</span>
+          </div>
+          <div class="row" data-action="dev-import">
+            <div class="r-main"><div class="r-title">导入存档 JSON</div></div>
+            <span class="chev-r">›</span>
+          </div>
+          <div class="row" data-action="dev-reset-story">
+            <div class="r-main"><div class="r-title">重置剧情状态</div></div>
+            <span class="chev-r">›</span>
+          </div>
+          <div class="row" data-action="dev-restore">
+            <div class="r-main"><div class="r-title txt-danger">恢复默认数据</div></div>
+            <span class="chev-r">›</span>
+          </div>
+          <div class="row" data-action="dev-clear">
+            <div class="r-main"><div class="r-title txt-danger">清空本地存储</div></div>
+            <span class="chev-r">›</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding:var(--sp-4);">
+          <div class="bold">仿 bug 开关</div>
+          <div class="dev-label">总开关</div>
+          <button class="btn ${state.settings.bugEnabled ? '' : 'ghost'} block sm" data-action="dev-toggle" data-key="bugEnabled">${state.settings.bugEnabled ? '已开启' : '已关闭'}</button>
+          <div class="dev-label">通知抖动</div>
+          <button class="btn ${state.settings.bugNotify ? '' : 'ghost'} block sm" data-action="dev-toggle" data-key="bugNotify">${state.settings.bugNotify ? '已开启' : '已关闭'}</button>
+          <div class="dev-label">指引闪烁</div>
+          <button class="btn ${state.settings.bugCursor ? '' : 'ghost'} block sm" data-action="dev-toggle" data-key="bugCursor">${state.settings.bugCursor ? '已开启' : '已关闭'}</button>
+          <div class="dev-label">打字机卡顿</div>
+          <button class="btn ${state.settings.bugType ? '' : 'ghost'} block sm" data-action="dev-toggle" data-key="bugType">${state.settings.bugType ? '已开启' : '已关闭'}</button>
+          <div class="dev-label">时间回跳</div>
+          <button class="btn ${state.settings.bugTime ? '' : 'ghost'} block sm" data-action="dev-toggle" data-key="bugTime">${state.settings.bugTime ? '已开启' : '已关闭'}</button>
+        </div>
+
+        <div class="card" style="padding:var(--sp-4);">
+          <div class="bold">信任值</div>
+          <div id="dev-trust"></div>
+        </div>
+
+        <div class="card" style="padding:var(--sp-4);">
+          <div class="bold">剧情变量</div>
+          <div class="dev-label">当前 flags（JSON）</div>
+          <textarea class="dev-textarea" id="dev-flags">${esc(JSON.stringify(state.flags, null, 2))}</textarea>
+          <button class="btn block sm mt2" data-action="dev-save-flags">保存变量</button>
+        </div>
+
+        <div class="card" style="padding:var(--sp-4);">
+          <div class="bold">剧情 JSON 编辑 / 测试触发</div>
+          <div class="dev-label">STORY 节点</div>
+          <textarea class="dev-textarea" id="dev-story">${esc(JSON.stringify(STORY, null, 2))}</textarea>
+          <button class="btn block sm mt2" data-action="dev-save-story">保存剧情</button>
+          <div class="dev-label">测试触发</div>
+          <div class="flex gap2" style="flex-wrap:wrap;">
+            <button class="btn ghost sm" data-action="dev-trigger" data-id="scene1">触发 第1幕</button>
+            <button class="btn ghost sm" data-action="dev-trigger" data-id="scene6">触发 第6幕</button>
+            <button class="btn ghost sm" data-action="dev-trigger" data-id="scene7">触发 第7幕</button>
+            <button class="btn ghost sm" data-action="dev-trigger" data-id="scene8">触发 第8幕</button>
+            <button class="btn ghost sm" data-action="dev-trigger" data-id="scene9">触发 第9幕</button>
+          </div>
+        </div>
+
+        <div class="card" style="padding:var(--sp-4);">
+          <div class="bold">系统时间 / 锁屏密码</div>
+          <div class="dev-label">锁屏密码</div>
+          <input class="dev-input" id="dev-lockpwd" value="${esc(state.settings.lockPassword)}">
+          <div class="dev-label">开发者密码</div>
+          <input class="dev-input" id="dev-devpwd" value="${esc(state.settings.devPassword)}">
+          <button class="btn block sm mt2" data-action="dev-save-pwd">保存密码</button>
+        </div>
+
+        <div class="card" style="padding:var(--sp-4);">
+          <div class="bold">通知队列</div>
+          <div class="txt-xs txt-2 wrap" style="margin-top:var(--sp-2);">
+            ${state.notifications.length ? state.notifications.map(n => `<div style="padding:4px 0;border-bottom:1px solid var(--c-line);">${esc(n.title)}｜${esc(n.detail || '')}</div>`).join('') : '暂无通知'}
+          </div>
+          <button class="btn ghost block sm mt2" data-action="dev-clear-notif">清空通知</button>
+        </div>
+
+        <div style="height:var(--sp-6)"></div>
+      </div>
+    </div>`,
+    mount(root) {
+      const box = $('#dev-trust', root);
+      if (box) {
+        box.innerHTML = Object.keys(state.trust).map(k => `
+          <div class="data-row">
+            <span class="k">${esc(k)}</span>
+            <span class="v">
+              <button class="btn ghost sm" data-action="dev-trust" data-name="${esc(k)}" data-delta="-1">−</button>
+              <b style="display:inline-block;min-width:28px;text-align:center;">${state.trust[k] || 0}</b>
+              <button class="btn ghost sm" data-action="dev-trust" data-name="${esc(k)}" data-delta="1">＋</button>
+            </span>
+          </div>`).join('');
+      }
+    }
+  };
+};
+
+/* ---------- 通用 APP 页面 ---------- */
+function simpleAppPage(id) {
+  const a = APP_LIST.find(x => x.id === id) || { name: '应用', icon: '📦' };
+  const body = SIMPLE_CONTENT[id] ? SIMPLE_CONTENT[id]() : '<div class="empty">该应用暂无内容</div>';
+  return {
+    html: `<div class="page">
+      ${navBar(a.name)}
+      <div class="page-body">${body}</div>
+    </div>`
+  };
+}
+
+const SIMPLE_CONTENT = {
+  phone: () => `
+    <div class="card" style="margin-top:var(--sp-3);">
+      <div class="data-row"><span class="k">最近通话</span><span class="v">妈妈 · 未接来电 · 2024-11-18 21:12</span></div>
+      <div class="data-row"><span class="k">最近通话</span><span class="v">邓许 · 2025-04-09 22:05</span></div>
+      <div class="data-row"><span class="k">运营商</span><span class="v">渠京移动</span></div>
+    </div>
+    <div class="px4"><button class="btn block" data-action="phone-call">拨打电话</button></div>
+    <div class="px4 txt-xs txt-3 center mt3">寒潮期间禁止与校外人员通讯。</div>`,
+
+  clock: () => `
+    <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-6);text-align:center;">
+      <div style="font-size:44px;font-weight:200;font-variant-numeric:tabular-nums;" id="clock-big">${fmtHM(sysNow())}</div>
+      <div class="txt-s txt-2 mt2">${WEEK_CN[sysNow().getDay()]}</div>
+    </div>
+    <div class="card">
+      <div class="data-row"><span class="k">秒表</span><span class="v"><span id="stopwatch">00:00.0</span></span></div>
+      <div class="data-row"><span class="k">计时器</span><span class="v">未设置</span></div>
+    </div>
+    <div class="px4"><button class="btn block" data-action="stopwatch-toggle">开始 / 停止秒表</button></div>`,
+
+  calendar: () => {
+    const now = sysNow();
+    const y = now.getFullYear(), m = now.getMonth();
+    const first = new Date(y, m, 1).getDay();
+    const days = new Date(y, m + 1, 0).getDate();
+    let cells = '';
+    for (let i = 0; i < first; i++) cells += '<div></div>';
+    for (let d = 1; d <= days; d++) {
+      const isToday = d === now.getDate();
+      cells += `<div style="padding:8px 0;text-align:center;border-radius:8px;${isToday ? 'background:var(--c-accent);color:#fff;font-weight:700;' : ''}">${d}</div>`;
+    }
+    return `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-4);">
+      <div class="bold center" style="margin-bottom:var(--sp-3);">${y} 年 ${m + 1} 月</div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:var(--fs-xs);color:var(--c-text-2);text-align:center;">
+        <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:var(--fs-s);margin-top:4px;">${cells}</div>
+    </div>
+    <div class="card"><div class="data-row"><span class="k">2025-05-08</span><span class="v">寒潮封校第一天</span></div></div>`;
+  },
+
+  calculator: () => `
+    <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-4);">
+      <div style="font-size:28px;text-align:right;min-height:40px;overflow-wrap:anywhere;" id="calc-display">0</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-2);padding:0 var(--sp-3);">
+      ${['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','=',''].map(k =>
+        k ? `<button class="btn ghost" data-action="calc-key" data-k="${esc(k)}" style="min-height:52px;">${esc(k)}</button>` : '<div></div>'
+      ).join('')}
+    </div>`,
+
+  music: () => `
+    <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;">
+      <div style="font-size:56px;">🎵</div>
+      <div class="bold mt3">寒潮（Demo）</div>
+      <div class="txt-s txt-2">未知歌手</div>
+      <div class="mt4"><button class="btn" data-action="music-toggle" id="music-btn">播放</button></div>
+    </div>
+    <div class="card">
+      <div class="data-row"><span class="k">播放列表</span><span class="v">3 首</span></div>
+      <div class="data-row"><span class="k">最近播放</span><span class="v">寒潮（Demo）</span></div>
+    </div>`,
+
+  browser: () => `
+    <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-4);">
+      <div class="dev-label">地址栏</div>
+      <input class="dev-input" id="browser-url" value="qz://campus/notice">
+      <button class="btn block mt3" data-action="browser-go">访问</button>
+    </div>
+    <div class="card" style="padding:var(--sp-4);">
+      <div class="bold">校园网内页</div>
+      <div class="txt-s txt-2 mt2 wrap">寒潮期间，校园网外网访问已受限。可访问页面：</div>
+      <div class="mt2">
+        <div class="row" data-action="jump" data-page="notice" data-params="{}"><div class="r-main"><div class="r-title">系统公告</div></div><span class="chev-r">›</span></div>
+        <div class="row" data-action="jump" data-page="rules" data-params="{}"><div class="r-main"><div class="r-title">规则中心</div></div><span class="chev-r">›</span></div>
+      </div>
+    </div>`,
+
+  files: () => `
+    <div class="card" style="margin-top:var(--sp-3);">
+      ${DATA.db.misc.files.map(f => `<div class="data-row"><span class="k">📄 ${esc(f.name)}<br><span class="txt-xs txt-3">${esc(f.time)}</span></span><span class="v">${esc(f.size)}</span></div>`).join('')}
+    </div>
+    <div class="px4 txt-xs txt-3 center mt3">文件由系统自动整理，不可编辑。</div>`,
+
+  mail: () => `
+    <div class="card" style="margin-top:var(--sp-3);">
+      ${DATA.db.misc.mails.map(m => `<div class="row" data-action="open-mail" data-subject="${esc(m.subject)}">
+        <div class="avatar">✉️</div>
+        <div class="r-main"><div class="r-title">${esc(m.subject)}</div><div class="r-sub">${esc(m.from)} · ${esc(m.time)}</div></div>
+        <span class="chev-r">›</span>
+      </div>`).join('')}
+    </div>`,
+
+  wallet: () => `
+    <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;">
+      <div class="txt-s txt-2">余额</div>
+      <div style="font-size:30px;font-weight:700;margin-top:var(--sp-2);">${esc(DATA.db.misc.wallet.balance)}</div>
+    </div>
+    <div class="card">
+      ${DATA.db.misc.wallet.bills.map(b => `<div class="data-row"><span class="k">${esc(b.t)}<br><span class="txt-xs txt-3">${esc(b.d)}</span></span><span class="v">${esc(b.a)}</span></div>`).join('')}
+    </div>`,
+
+  health: () => `
+    <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;">
+      <div style="font-size:44px;">❤️</div>
+      <div style="font-size:28px;font-weight:700;margin-top:var(--sp-2);">${esc(String(DATA.db.misc.health.steps))}</div>
+      <div class="txt-s txt-2">今日步数</div>
+    </div>
+    <div class="card">
+      <div class="data-row"><span class="k">睡眠</span><span class="v">${esc(DATA.db.misc.health.sleep)}</span></div>
+      <div class="data-row"><span class="k">心率</span><span class="v">${esc(DATA.db.misc.health.heart)}</span></div>
+    </div>`,
+
+  recorder: () => `
+    <div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;">
+      <div style="font-size:44px;">🎙️</div>
+      <div class="txt-s txt-2 mt2" id="rec-status">未开始</div>
+      <button class="btn mt3" data-action="rec-toggle" id="rec-btn">开始录音</button>
+    </div>
+    <div class="card">
+      <div class="data-row"><span class="k">录音 1</span><span class="v">00:12 · 2025-05-07</span></div>
+    </div>`,
+
+  store: () => `
+    <div class="card" style="margin-top:var(--sp-3);">
+      ${['校园通助手', '小渠语音包', '寒潮天气插件'].map(n => `<div class="row">
+        <div class="avatar">📦</div>
+        <div class="r-main"><div class="r-title">${esc(n)}</div><div class="r-sub">模拟应用</div></div>
+        <button class="btn sm" data-action="store-install" data-name="${esc(n)}">安装</button>
+      </div>`).join('')}
+    </div>`,
+
+  theme: () => `
+    <div class="card" style="margin-top:var(--sp-3);">
+      <div class="row" data-action="toggle-theme"><div class="r-main"><div class="r-title">浅色主题</div></div><span class="r-right">${state.theme === 'light' ? '当前' : ''}</span></div>
+      <div class="row" data-action="toggle-theme"><div class="r-main"><div class="r-title">深色主题</div></div><span class="r-right">${state.theme === 'dark' ? '当前' : ''}</span></div>
+    </div>`,
+
+  games: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">🎮</div><div class="txt-s txt-2 mt2">寒潮封校期间，游戏服务器维护中。</div></div>`,
+  video: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">📱</div><div class="txt-s txt-2 mt2">暂无推荐内容</div></div>`,
+  news: () => `<div class="card" style="margin-top:var(--sp-3);">${DATA.db.misc.news.map(n => `<div class="data-row"><span class="k" style="max-width:70%;">${esc(n.title)}<br><span class="txt-xs txt-3">${esc(n.src)} · ${esc(n.time)}</span></span></div>`).join('')}</div>`,
+  shop: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">🛒</div><div class="txt-s txt-2 mt2">物流受寒潮影响，暂停配送。</div></div>`,
+  food: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">🍜</div><div class="txt-s txt-2 mt2">校外骑手无法进入校园。</div></div>`,
+  taxi: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">🚕</div><div class="txt-s txt-2 mt2">寒潮预警，暂无司机接单。</div></div>`,
+  pay: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">💳</div><div class="txt-s txt-2 mt2">支付服务已暂停。</div></div>`,
+  social: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">👥</div><div class="txt-s txt-2 mt2">暂无动态</div></div>`,
+  todo: () => `<div class="card" style="margin-top:var(--sp-3);"><div class="data-row"><span class="k">核对管理条例</span><span class="v">未完成</span></div><div class="data-row"><span class="k">查看门禁记录</span><span class="v">未完成</span></div><div class="data-row"><span class="k">把手机还给王晓歌</span><span class="v txt-danger">不可能</span></div></div>`,
+  translate: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-4);"><div class="dev-label">原文</div><div class="txt-s">寒潮期间宿舍管理条例</div><div class="dev-label">译文</div><div class="txt-s txt-2">Dormitory Management Regulations during the Cold Wave</div></div>`,
+  podcast: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">🎧</div><div class="txt-s txt-2 mt2">节目更新中…</div></div>`,
+  read: () => `<div class="card" style="margin-top:var(--sp-3);"><div class="data-row"><span class="k">《寒潮》</span><span class="v">第 3 章 · 32%</span></div><div class="data-row"><span class="k">《7 号楼》</span><span class="v">未开始</span></div></div>`,
+  scan: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">📷</div><div class="txt-s txt-2 mt2">扫描功能需摄像头权限</div></div>`,
+  camera: () => `<div class="card" style="margin-top:var(--sp-3);padding:var(--sp-5);text-align:center;"><div style="font-size:44px;">📸</div><div class="txt-s txt-2 mt2">取景中…（模拟）</div><button class="btn mt3" data-action="camera-shot">拍摄</button></div>`
+};
+
+/* ---------------------------------------------------------------
+   8. 剧情引擎 / STORY
+   --------------------------------------------------------------- */
+/*
+ 剧情 JSON Schema 示例（补丁可直接注入）：
+
+ STORY = {
+   "sceneX": {
+     "id": "sceneX",
+     "trigger": { "type": "openApp", "app": "memos" },     // openApp | onUnlock | time | flag | choice | trust
+     "once": true,
+     "actions": [
+       { "type": "notify", "id": "n_x", "title": "标题", "detail": "详情",
+         "target": { "page": "chat", "params": { "id": "by" } } },
+       { "type": "addMsg", "chat": "by", "from": "临爽", "text": "……" },
+       { "type": "trust", "names": ["周学姐"], "delta": 3 },
+       { "type": "setFlag", "key": "x", "value": true },
+       { "type": "unlockApp", "app": "campus" },
+       { "type": "goto", "page": "forum", "params": {} },
+       { "type": "choice", "chat": "by", "node": "grp1",
+         "options": [{ "k": "a", "label": "我是她室友陈默" }] },
+       { "type": "delay", "ms": 800 }
+     ]
+   }
+ }
+*/
+const STORY = {
+  scene1: {
+    id: 'scene1',
+    trigger: { type: 'onUnlock' },
+    once: true,
+    actions: [
+      { type: 'delay', ms: 1200 },
+      {
+        type: 'notify', id: 'n_memo_first',
+        title: '系统提示（系统消息）', detail: '备忘录有一条新记录',
+        target: { page: 'memos', params: {} }
+      }
+    ]
+  },
+  scene6: {
+    id: 'scene6',
+    trigger: { type: 'readPost', post: 'p1' },
+    once: true,
+    actions: [
+      { type: 'delay', ms: 600 },
+      {
+        type: 'notify', id: 'n_forum_msg',
+        title: '北苑留校女生群有新消息', detail: '临爽：我靠别搞啊，有点吓人了',
+        target: { page: 'chat', params: { id: 'by' } }
+      }
+    ]
+  },
+  scene7: {
+    id: 'scene7',
+    trigger: { type: 'flag', key: 'grp2done' },
+    once: true,
+    actions: [
+      { type: 'delay', ms: 1600 },
+      {
+        type: 'notify', id: 'n_notice_update',
+        title: '《寒潮期间宿舍管理条例》已更新', detail: '点击查看详情',
+        target: { page: 'notice', params: {} }
+      }
+    ]
+  },
+  scene8: {
+    id: 'scene8',
+    trigger: { type: 'flag', key: 'readNotice' },
+    once: true,
+    actions: [
+      { type: 'delay', ms: 1500 },
+      {
+        type: 'notify', id: 'n_s8',
+        title: '北苑留校女生群有新消息', detail: '张夏夏：你们看新的通知了没？',
+        target: { page: 'chat', params: { id: 'by' } }
+      }
+    ]
+  },
+  scene9: {
+    id: 'scene9',
+    trigger: { type: 'flag', key: 'grp3done' },
+    once: true,
+    actions: [
+      { type: 'delay', ms: 1800 },
+      {
+        type: 'notify', id: 'n_fr_ls',
+        title: '临爽向你发出好友申请', detail: '临爽：加一下加一下！',
+        target: { page: 'friendRequests', params: {} }
+      }
+    ]
+  }
+};
+
+const StoryEngine = {
+  async runNode(node) {
+    if (!node || !Array.isArray(node.actions)) return;
+    for (const act of node.actions) {
+      await this.exec(act);
+    }
+  },
+  async exec(act) {
+    switch (act.type) {
+      case 'delay':
+        await sleep(act.ms || 500);
+        break;
+      case 'notify':
+        NotifService.push({
+          id: act.id || uid('n'),
+          title: act.title || '',
+          detail: act.detail || '',
+          target: act.target || null
+        });
+        break;
+      case 'addMsg':
+        pushMsg(act.chat, { from: act.from, text: act.text, time: storyTime() });
+        refreshChat(act.chat);
+        break;
+      case 'trust':
+        addTrust(act.names || [], act.delta || 0);
+        break;
+      case 'setFlag':
+        flag(act.key, act.value);
+        break;
+      case 'unlockApp':
+        // 所有 APP 默认解锁，此处保留扩展点
+        break;
+      case 'goto':
+        Router.push(act.page, act.params || {});
+        break;
+      case 'choice':
+        state.choice = { chatId: act.chat, nodeId: act.node, options: act.options || [] };
+        refreshChat(act.chat);
+        break;
+      default:
+        break;
+    }
+  }
+};
+
+function triggerStory(id) {
+  const node = STORY[id];
+  if (!node) return;
+  if (node.once && flag('story_' + id)) return;
+  if (node.once) flag('story_' + id, true);
+  StoryEngine.runNode(node);
+}
+
+/* ---------------------------------------------------------------
+   9. 剧情流程实现
+   --------------------------------------------------------------- */
+
+/* 第 4 幕：群邀请 */
+function sceneInvite() {
+  if (flag('invited')) return;
+  flag('invited', true);
+  NotifService.push({
+    id: 'n_invite',
+    title: '您已被邀请进入“北苑留校女生群”',
+    detail: '点击加入群聊',
+    target: { page: 'chat', params: { id: 'by' } }
+  });
+}
+
+/* 打开聊天时的钩子 */
+function onOpenChat(cid) {
+  if (cid === 'by') {
+    const chat = state.db.chats.by;
+    if (chat.joined === false) {
+      chat.joined = true;
+      if (!chat.messages.length) {
+        chat.messages.push({ id: uid('m'), type: 'system', text: '“王晓歌”被拉入群聊', time: '2025-05-08 18:02' });
+      }
+      save();
+      setTimeout(() => render(), 30);
+    }
+    // 第 4 幕群消息
+    if (flag('invited') && !flag('grp1msgs')) {
+      flag('grp1msgs', true);
+      setTimeout(() => runGroup1(), 600);
+    }
+    // 第 8 幕
+    if (flag('pending_s8') && !flag('s8msgs')) {
+      flag('pending_s8', false);
+      flag('s8msgs', true);
+      setTimeout(() => runScene8Msgs(), 700);
+    }
+  }
+}
+
+async function runGroup1() {
+  const cid = 'by';
+  await themSay(cid, '沈敏', '这不是412的？王晓歌？', 600);
+  await themSay(cid, '沈敏', '卧槽你们拉她干嘛啊！？', 700);
+  await themSay(cid, '临爽', '？什么，详细说来👂🏻', 800);
+  await themSay(cid, '沈敏', '也没什么…就，你自己看看论坛', 800);
+  await sleep(600);
+  if (!flag('forumGuided')) {
+    flag('forumGuided', true);
+    Router.pop();
+    setTimeout(() => {
+      CursorGuide.show('[data-app="forum"]', '去看看渠中校园论坛');
+    }, 420);
+  }
+}
+
+/* 第 6 幕选项 */
+const CHOICES = {
+  grp1: {
+    async a() {
+      state.choice = null;
+      const cid = 'by';
+      await meSay(cid, '大家别紧张，我是她室友陈默，无意中拿到了她落下没带走的手机', 400);
+      await meSay(cid, '我自己的手机前段时间坏了被送去检修，先用她的和大家联系一下', 700);
+      await meSay(cid, '各位别介意ww', 700);
+      await themSay(cid, '周学姐', '是的，陈默你改下群内昵称吧，别引起误会。', 800);
+      addTrust(['周学姐', '邓许'], 3);
+      await sysNote(cid, trustNote(['周学姐', '邓许'], 3), 400);
+      await contGrp1(cid);
+    },
+    async b() {
+      state.choice = null;
+      const cid = 'by';
+      await meSay(cid, '没错……我就是王晓歌……', 400);
+      await meSay(cid, '其实我一直阴魂不散哦……～', 700);
+      await meSay(cid, '我打算来索你们的命了！', 700);
+      await themSay(cid, '沈敏', '啊啊啊啊啊啊闹鬼了！！', 700);
+      await themSay(cid, '临爽', '怎么感觉怪怪的', 700);
+      await themSay(cid, '张夏夏', '？草？', 700);
+      await themSay(cid, '周学姐', '……她逗你们玩的。', 800);
+      await themSay(cid, '周学姐', '@所有人 大家别紧张，这位是7号楼412陈默，王晓歌的室友。', 700);
+      await themSay(cid, '周学姐', '她自己的手机前段时间坏了被送去检修，先用室友落下的手机和大家联系一下。', 700);
+      await themSay(cid, '周学姐', '无论如何，寒潮预警，留校生还是要尽可能都进群。', 700);
+      await themSay(cid, '临爽', '哎不是陈默你有病吧！', 700);
+      await themSay(cid, '临爽', '扎啤一个', 600);
+      await themSay(cid, '周学姐', '扎啤一堆。', 600);
+      addTrust(['临爽'], 3);
+      await sysNote(cid, trustNote(['临爽'], 3), 400);
+      await contGrp1(cid);
+    }
+  },
+  grp2: {
+    async a() {
+      state.choice = null;
+      const cid = 'by';
+      await meSay(cid, '大义！', 400);
+      await meSay(cid, '你太善良了，我们就靠你了', 700);
+      await themSay(cid, '苏青', '呵呵，我们这帮6号楼的恐怕与美食无缘咯～', 700);
+      await themSay(cid, '周学姐', '目前还是可以出楼的。', 600);
+      await themSay(cid, '许双荞', '是的，我去东苑都没什么问题', 600);
+      await themSay(cid, '许双荞', '但愿渠中是在无病呻吟吧', 600);
+      await themSay(cid, '苏青', '但是呢，姐姐我懒得动', 600);
+      await themSay(cid, '周学姐', '…', 500);
+      await themSay(cid, '苏青', '周周给我带一份嘛～～～', 600);
+      flag('grp2done', true);
+      await sleep(900);
+      triggerStory('scene7');
+    }
+  },
+  grp3: {
+    async a() {
+      state.choice = null;
+      const cid = 'by';
+      await meSay(cid, '也许是到了晚上会降温变得很冷呢？', 400);
+      await themSay(cid, '周学姐', '嗯，有道理。', 700);
+      await themSay(cid, '周学姐', '但', 600);
+      await themSay(cid, '周学姐', '算了。', 600);
+      await themSay(cid, '沈敏', '也对，毕竟晚上确实会这样……', 700);
+      await themSay(cid, '邓许', '我觉得我们想的有点太简单了。', 700);
+      await meSay(cid, '想那么多干嘛，就让小破中的一切let it go吧！', 700);
+      await themSay(cid, '临爽', '非常好的精神状态值得我学习', 700);
+      await themSay(cid, '周学姐', '各位早点睡，还是别出宿舍门。', 700);
+      addTrust(['临爽', '苏青'], 3);
+      await sysNote(cid, trustNote(['临爽', '苏青'], 3), 400);
+      flag('grp3done', true);
+      await sleep(700);
+      triggerStory('scene9');
+    },
+    async b() {
+      state.choice = null;
+      const cid = 'by';
+      await meSay(cid, '对，这非常不对劲。', 400);
+      await themSay(cid, '临爽', '十分有九分的不对劲', 700);
+      await themSay(cid, '苏青', '十分甚至有十一分的不对劲', 600);
+      await themSay(cid, '周学姐', '打住。', 600);
+      await themSay(cid, '周学姐', '多的我不好说，但大家提起“人身安全”会联想到什么？', 700);
+      await meSay(cid, '危险、生命安全？', 700);
+      await themSay(cid, '周学姐', '说得对，这一切都有蹊跷。', 700);
+      await themSay(cid, '邓许', '我有点背后发毛了', 700);
+      await themSay(cid, '沈敏', '我他妈要吓死了……！！', 600);
+      await themSay(cid, '周学姐', '没事，各位都早点睡，也别太放在心上。', 700);
+      addTrust(['邓许', '周学姐'], 3);
+      await sysNote(cid, trustNote(['邓许', '周学姐'], 3), 400);
+      flag('grp3done', true);
+      await sleep(700);
+      triggerStory('scene9');
+    }
+  }
+};
+
+async function contGrp1(cid) {
+  await themSay(cid, '沈敏', '。。原来是这样，吓死我了', 700);
+  await themSay(cid, '许双荞', '怪不得', 600);
+  await themSay(cid, '邓许', '陈默终于进来了，寒潮封校还是要注意安全啊，我已经往宿舍赶了', 800);
+  await themSay(cid, '邓许', '我多买了一些物资，大家有需要可以来7号楼412找我', 700);
+  await themSay(cid, '临爽', '先生大义（抱拳', 600);
+  await themSay(cid, '许双荞', '大义', 500);
+  state.choice = { chatId: cid, nodeId: 'grp2', options: [{ k: 'a', label: '①大义' }] };
+  refreshChat(cid);
+}
+
+/* 第 8 幕：通知后打开群聊时触发 */
+function scene8() {
+  if (flag('s8Notified')) return;
+  flag('s8Notified', true);
+  flag('pending_s8', true);
+  triggerStory('scene8');
+}
+
+async function runScene8Msgs() {
+  const cid = 'by';
+  await themSay(cid, '张夏夏', '你们看新的通知了没？', 500);
+  await themSay(cid, '沈敏', '看到了，这也太苛刻了吧？！', 700);
+  await themSay(cid, '临爽', '才特么6点就不让出楼…是人吗…', 700);
+  await themSay(cid, '许双荞', '现在貌似已经六点了', 700);
+  await themSay(cid, '周学姐', '@所有人 现在开始所有人不要出楼！', 700);
+  await themSay(cid, '邓许', '我倒是有个疑问啊……', 700);
+  await themSay(cid, '邓许', '寒潮是寒潮，出个宿舍楼和“人身安全”有什么关系？', 700);
+  await themSay(cid, '邓许', '又和固定的时间有什么关系？', 700);
+  await themSay(cid, '沈敏', '说的对啊……顶多被冻着，可这应该算健康问题，怎么能算人身安全', 700);
+  state.choice = {
+    chatId: cid, nodeId: 'grp3',
+    options: [
+      { k: 'a', label: '①也许是现在很冷呢？' },
+      { k: 'b', label: '②这很不对劲' }
+    ]
+  };
+  refreshChat(cid);
+}
+
+/* ---------------------------------------------------------------
+   10. 事件委托
+   --------------------------------------------------------------- */
+async function handleAction(action, el) {
+  switch (action) {
+    case 'back':
+      Router.pop();
+      break;
+    case 'home':
+      Router.root('home');
+      break;
+    case 'open-app': {
+      const id = el.dataset.app;
+      CursorGuide.hide();
+      if (id === 'messages') Router.push('messages');
+      else if (id === 'campus') Router.push('campus');
+      else if (id === 'forum') Router.push('forum');
+      else if (id === 'rules') Router.push('rules');
+      else if (id === 'weather') Router.push('weather');
+      else if (id === 'access') Router.push('access');
+      else if (id === 'memos') Router.push('memos');
+      else if (id === 'settings') Router.push('settings');
+      else Router.push('simpleApp', { id });
+      break;
+    }
+    case 'open-search':
+      Router.push('search');
+      break;
+    case 'open-chat':
+      Router.push('chat', { id: el.dataset.id });
+      break;
+    case 'open-contact':
+      Router.push('contact', { id: el.dataset.id });
+      break;
+    case 'open-moments':
+      Router.push('moments', { id: el.dataset.id });
+      break;
+    case 'open-contacts':
+      Router.push('contacts');
+      break;
+    case 'open-friend-requests':
+      Router.push('friendRequests');
+      break;
+    case 'open-post':
+      Router.push('forumPost', { id: el.dataset.id });
+      break;
+    case 'open-memo':
+      Router.push('memoDetail', { id: el.dataset.id });
+      break;
+    case 'open-rule':
+      Router.push('ruleDetail', { id: el.dataset.id });
+      break;
+    case 'open-dev-gate':
+      Router.push('about');
+      break;
+    case 'forum-board':
+      forumBoard = el.dataset.id;
+      render();
+      break;
+    case 'forum-post-tip':
+      Toast.show('发帖功能已被校园网限制，请使用预设内容。');
+      break;
+    case 'access-filter':
+      accessFilter = el.dataset.id;
+      render();
+      break;
+    case 'mark-rule': {
+      const key = el.dataset.key;
+      state.markedRules[key] = !state.markedRules[key];
+      save();
+      render();
+      break;
+    }
+    case 'tw-skip':
+      Typewriter.skip();
+      break;
+    case 'send-blocked': {
+      const cid = el.dataset.chat;
+      const chat = state.db.chats[cid];
+      if (!chat) break;
+      if (chat.silent) { /* 文件传输助手：点击无反应 */ break; }
+      Toast.show(chat.warn || '寒潮期间禁止与校外人员通讯');
+      vibrate(12);
+      break;
+    }
+    case 'gzh-card':
+      Toast.show('公众号内容仅可阅读。');
+      break;
+    case 'jump': {
+      const page = el.dataset.page;
+      let params = {};
+      try { params = JSON.parse(el.dataset.params || '{}'); } catch (e) {}
+      Router.push(page, params);
+      break;
+    }
+    case 'choose': {
+      const key = el.dataset.key;
+      await handleChoice(key);
+      break;
+    }
+    case 'notif-jump': {
+      const id = el.dataset.id;
+      const n = state.notifications.find(x => x.id === id);
+      if (n) {
+        NotifService.markRead(id);
+        if (n.target && n.target.page) Router.push(n.target.page, n.target.params || {});
+      }
+      break;
+    }
+    case 'fr-accept': {
+      const id = el.dataset.id;
+      const fr = state.db.friendRequests.find(x => x.id === id);
+      if (fr && fr.status === 'pending') {
+        fr.status = 'accepted';
+        const c = state.db.contacts.find(x => x.name === fr.from);
+        if (c) c.hidden = false;
+        if (!state.db.chats[fr.from === '临爽' ? 'ls' : fr.from]) {
+          // 确保会话存在
+          if (fr.from === '临爽') {
+            state.db.chats.ls = {
+              id: 'ls', type: 'private', name: '临爽', avatar: '😆',
+              canSend: false, warn: '寒潮期间禁止与校外人员通讯',
+              messages: []
+            };
+          }
+        }
+        save();
+        Toast.show('已通过好友申请');
+        render();
+      }
+      break;
+    }
+    case 'fr-ignore': {
+      const id = el.dataset.id;
+      const fr = state.db.friendRequests.find(x => x.id === id);
+      if (fr && fr.status === 'pending') {
+        fr.status = 'ignored';
+        save();
+        Toast.show('已忽略');
+        render();
+      }
+      break;
+    }
+    case 'set-time':
+      Router.push('setTime');
+      break;
+    case 'apply-time': {
+      const d = $('#set-date');
+      const t = $('#set-time-input');
+      if (d && t && d.value && t.value) {
+        const dt = new Date(d.value + 'T' + t.value + ':00');
+        if (!isNaN(dt.getTime())) {
+          setSysTime(dt);
+          Toast.show('系统时间已更新');
+          Router.pop();
+        }
+      }
+      break;
+    }
+    case 'toggle-theme': {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      save();
+      render();
+      break;
+    }
+    case 'toggle-vibrate': {
+      state.settings.vibrate = !state.settings.vibrate;
+      save();
+      render();
+      break;
+    }
+    case 'factory-reset': {
+      const ok = await ConfirmBox.open({
+        title: '恢复出厂设置',
+        body: '该操作将清除本机全部数据与剧情进度，且不可撤销。确定继续吗？',
+        okText: '确认恢复',
+        danger: true
+      });
+      if (ok) {
+        Store.clear();
+        state = freshState();
+        resetStoryClock();
+        Router.root('boot');
+        Toast.show('已恢复出厂设置');
+      }
+      break;
+    }
+    case 'chat-info':
+      Toast.show('群成员信息仅管理员可见。');
+      break;
+    case 'phone-call':
+      Toast.show('寒潮期间禁止与校外人员通讯');
+      break;
+    case 'stopwatch-toggle': {
+      const sw = window.__sw || (window.__sw = { running: false, t0: 0, acc: 0 });
+      if (sw.running) {
+        sw.acc += Date.now() - sw.t0;
+        sw.running = false;
+        Toast.show('秒表已停止');
+      } else {
+        sw.t0 = Date.now();
+        sw.running = true;
+        Toast.show('秒表已开始');
+      }
+      break;
+    }
+    case 'calc-key': {
+      const k = el.dataset.k;
+      window.__calc = window.__calc || { expr: '0' };
+      const c = window.__calc;
+      const disp = $('#calc-display');
+      if (k === 'C') c.expr = '0';
+      else if (k === '⌫') c.expr = c.expr.length > 1 ? c.expr.slice(0, -1) : '0';
+      else if (k === '=') {
+        try {
+          const safe = c.expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/%/g, '/100');
+          if (/^[0-9+\-*/().\s]+$/.test(safe)) {
+            const r = Function('"use strict";return (' + safe + ')')();
+            c.expr = String(r);
+          }
+        } catch (e) { c.expr = '错误'; }
+      } else {
+        c.expr = c.expr === '0' && !'+-×÷'.includes(k) ? k : c.expr + k;
+      }
+      if (disp) disp.textContent = c.expr;
+      break;
+    }
+    case 'music-toggle': {
+      const b = $('#music-btn');
+      if (b) b.textContent = b.textContent === '播放' ? '暂停' : '播放';
+      break;
+    }
+    case 'rec-toggle': {
+      const b = $('#rec-btn');
+      const s = $('#rec-status');
+      if (b && s) {
+        const on = b.textContent === '开始录音';
+        b.textContent = on ? '停止录音' : '开始录音';
+        s.textContent = on ? '录音中…' : '未开始';
+      }
+      break;
+    }
+    case 'store-install':
+      Toast.show('已安装「' + el.dataset.name + '」（模拟）');
+      break;
+    case 'browser-go':
+      Toast.show('校园网外网访问已受限');
+      break;
+    case 'camera-shot':
+      Toast.show('已保存到文件：IMG_20250508_180012.jpg');
+      break;
+    case 'open-mail': {
+      const subject = el.dataset.subject;
+      const mail = DATA.db.misc.mails.find(m => m.subject === subject);
+      if (mail) {
+        await ConfirmBox.open({
+          title: mail.subject,
+          body: mail.from + ' · ' + mail.time + '\n\n' + mail.body,
+          okText: '关闭',
+          cancelText: '返回'
+        });
+      }
+      break;
+    }
+    /* ---------- 开发者面板 ---------- */
+    case 'dev-toggle': {
+      const key = el.dataset.key;
+      state.settings[key] = !state.settings[key];
+      save();
+      render();
+      break;
+    }
+    case 'dev-trust': {
+      const name = el.dataset.name;
+      const delta = parseInt(el.dataset.delta, 10) || 0;
+      state.trust[name] = (state.trust[name] || 0) + delta;
+      save();
+      render();
+      break;
+    }
+    case 'dev-save-flags': {
+      const ta = $('#dev-flags');
+      if (!ta) break;
+      try {
+        const obj = JSON.parse(ta.value);
+        if (typeof obj !== 'object' || obj === null) throw new Error('bad');
+        state.flags = obj;
+        save();
+        Toast.show('剧情变量已保存');
+      } catch (e) {
+        Toast.show('JSON 格式错误，未保存');
+      }
+      break;
+    }
+    case 'dev-save-story': {
+      const ta = $('#dev-story');
+      if (!ta) break;
+      try {
+        const obj = JSON.parse(ta.value);
+        if (typeof obj !== 'object' || obj === null) throw new Error('bad');
+        Object.keys(obj).forEach(k => { STORY[k] = obj[k]; });
+        Toast.show('剧情节点已保存');
+      } catch (e) {
+        Toast.show('JSON 格式错误，未保存');
+      }
+      break;
+    }
+    case 'dev-save-pwd': {
+      const lp = $('#dev-lockpwd');
+      const dp = $('#dev-devpwd');
+      if (lp && lp.value) state.settings.lockPassword = lp.value;
+      if (dp && dp.value) state.settings.devPassword = dp.value;
+      save();
+      Toast.show('密码已保存');
+      break;
+    }
+    case 'dev-export': {
+      try {
+        const json = JSON.stringify(state, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'xiaoqu-save.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        Toast.show('存档已导出');
+      } catch (e) {
+        Toast.show('导出失败');
+      }
+      break;
+    }
+    case 'dev-import': {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.onchange = () => {
+        const f = input.files && input.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const obj = JSON.parse(String(reader.result));
+            if (!obj || typeof obj !== 'object' || !obj.db) throw new Error('bad');
+            state = migrate(obj);
+            save();
+            Toast.show('存档已导入');
+            render();
+          } catch (e) {
+            Toast.show('导入失败：结构校验未通过');
+          }
+        };
+        reader.readAsText(f);
+      };
+      input.click();
+      break;
+    }
+    case 'dev-reset-story': {
+      const ok = await ConfirmBox.open({
+        title: '重置剧情状态',
+        body: '将清空 flags、信任值、通知与聊天进度，保留手机数据。确定吗？',
+        okText: '重置',
+        danger: true
+      });
+      if (ok) {
+        state.flags = {};
+        state.trust = { 周学姐: 0, 邓许: 0, 临爽: 0, 苏青: 0, 沈敏: 0, 许双荞: 0, 张夏夏: 0 };
+        state.notifications = [];
+        state.readNotifs = {};
+        state.unread = {};
+        state.choice = null;
+        state.db = clone(DATA.db);
+        resetStoryClock();
+        save();
+        Toast.show('剧情状态已重置');
+        Router.root('home');
+      }
+      break;
+    }
+    case 'dev-restore': {
+      const ok = await ConfirmBox.open({
+        title: '恢复默认数据',
+        body: '将使用 DATA 常量覆盖全部数据，确定吗？',
+        okText: '恢复',
+        danger: true
+      });
+      if (ok) {
+        const dev = state.devUnlocked;
+        state = freshState();
+        state.devUnlocked = dev;
+        resetStoryClock();
+        save();
+        Toast.show('已恢复默认数据');
+        render();
+      }
+      break;
+    }
+    case 'dev-clear': {
+      const ok = await ConfirmBox.open({
+        title: '清空本地存储',
+        body: '将删除 localStorage 中的全部存档，页面会重新加载。',
+        okText: '清空',
+        danger: true
+      });
+      if (ok) {
+        Store.clear();
+        location.reload();
+      }
+      break;
+    }
+    case 'dev-clear-notif': {
+      state.notifications = [];
+      state.readNotifs = {};
+      save();
+      Toast.show('通知已清空');
+      render();
+      break;
+    }
+    case 'dev-trigger': {
+      const id = el.dataset.id;
+      flag('story_' + id, false);
+      if (id === 'scene6') flag('readPost1', false);
+      if (id === 'scene7') flag('grp2done', true);
+      if (id === 'scene8') flag('readNotice', false);
+      if (id === 'scene9') flag('grp3done', true);
+      triggerStory(id);
+      Toast.show('已触发 ' + id);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+async function handleChoice(key) {
+  const ch = state.choice;
+  if (!ch) return;
+  const node = CHOICES[ch.nodeId];
+  if (!node || !node[key]) return;
+  const opts = $$('.choice-btn');
+  opts.forEach(b => b.setAttribute('disabled', 'disabled'));
+  vibrate(10);
+  try {
+    await node[key]();
+  } catch (e) {
+    console.error(e);
+    Toast.show('剧情执行异常，已跳过');
+    state.choice = null;
+    render();
+  }
+}
+
+/* 全局点击委托 */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const action = el.dataset.action;
+  if (!action) return;
+  vibrate(6);
+  handleAction(action, el).catch(err => {
+    console.error(err);
+    Toast.show('操作异常');
+  });
+});
+
+/* Home 指示条 */
+document.addEventListener('click', e => {
+  if (e.target.closest('#homebar')) {
+    const cur = Router.current();
+    if (cur.page !== 'home') Router.root('home');
+  }
+});
+
+/* 状态栏：左半屏通知中心，右半屏控制中心 */
+document.addEventListener('click', e => {
+  const sb = e.target.closest('#statusbar');
+  if (!sb) return;
+  const rect = sb.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  if (x < rect.width / 2) openNotifCenter();
+  else openControlCenter();
+});
+
+function openNotifCenter() {
+  const layers = $('#layers');
+  if (!layers || $('.panel-scrim', layers)) return;
+  const scrim = document.createElement('div');
+  scrim.className = 'panel-scrim';
+  const list = state.notifications.slice().sort((a, b) => b.time - a.time);
+  scrim.innerHTML = `<div class="panel">
+    <div class="panel-title">通知中心</div>
+    ${list.length ? list.map(n => `
+      <div class="card" style="margin:0 0 var(--sp-2);padding:var(--sp-3) var(--sp-4);cursor:pointer;" data-notif="${esc(n.id)}">
+        <div class="bold txt-s" style="overflow-wrap:anywhere;">${esc(n.title)}</div>
+        <div class="txt-xs txt-2" style="margin-top:2px;overflow-wrap:anywhere;">${esc(n.detail || '')}</div>
+        <div class="txt-xs txt-3" style="margin-top:4px;">${esc(new Date(n.time).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }))}${n.read ? '' : ' · 未读'}</div>
+      </div>`).join('') : '<div class="empty">暂无通知</div>'}
+  </div>`;
+  layers.appendChild(scrim);
+  scrim.addEventListener('click', ev => {
+    const card = ev.target.closest('[data-notif]');
+    if (card) {
+      const id = card.dataset.notif;
+      const n = state.notifications.find(x => x.id === id);
+      scrim.remove();
+      if (n) {
+        NotifService.markRead(id);
+        if (n.target && n.target.page) Router.push(n.target.page, n.target.params || {});
+      }
+      return;
+    }
+    if (ev.target === scrim) scrim.remove();
+  });
+}
+
+function openControlCenter() {
+  const layers = $('#layers');
+  if (!layers || $('.panel-scrim', layers)) return;
+  const s = state.settings;
+  const scrim = document.createElement('div');
+  scrim.className = 'panel-scrim';
+  scrim.innerHTML = `<div class="panel">
+    <div class="panel-title">控制中心</div>
+    <div class="cc-grid">
+      <button class="cc-tile" data-cc="wifi"><span class="cc-ico">📶</span><span class="cc-label">WiFi</span></button>
+      <button class="cc-tile" data-cc="bt"><span class="cc-ico">🔵</span><span class="cc-label">蓝牙</span></button>
+      <button class="cc-tile" data-cc="air"><span class="cc-ico">✈️</span><span class="cc-label">飞行模式</span></button>
+      <button class="cc-tile ${s.vibrate ? 'on' : ''}" data-cc="vib"><span class="cc-ico">📳</span><span class="cc-label">震动</span></button>
+      <button class="cc-tile" data-cc="torch"><span class="cc-ico">🔦</span><span class="cc-label">手电筒</span></button>
+      <button class="cc-tile" data-cc="theme"><span class="cc-ico">🌗</span><span class="cc-label">主题</span></button>
+    </div>
+    <div class="cc-slider">
+      <label><span>亮度</span><span>80%</span></label>
+      <input type="range" min="0" max="100" value="80" data-cc-slider="bright">
+    </div>
+    <div class="cc-slider">
+      <label><span>音量</span><span>50%</span></label>
+      <input type="range" min="0" max="100" value="50" data-cc-slider="volume">
+    </div>
+    <div style="padding:var(--sp-3) var(--sp-1) 0;">
+      <button class="btn ghost block sm" data-cc="close">收起</button>
+    </div>
+  </div>`;
+  layers.appendChild(scrim);
+  scrim.addEventListener('click', ev => {
+    const tile = ev.target.closest('[data-cc]');
+    if (tile) {
+      const k = tile.dataset.cc;
+      if (k === 'close') { scrim.remove(); return; }
+      if (k === 'vib') {
+        state.settings.vibrate = !state.settings.vibrate;
+        save();
+        tile.classList.toggle('on', state.settings.vibrate);
+        return;
+      }
+      if (k === 'theme') {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        save();
+        render();
+        return;
+      }
+      tile.classList.toggle('on');
+      return;
+    }
+    if (ev.target === scrim) scrim.remove();
+  });
+}
+
+/* 边缘返回手势 */
+(function setupEdgeGesture() {
+  let startX = 0, startY = 0, tracking = false;
+  const vp = document.getElementById('viewport');
+  document.addEventListener('pointerdown', e => {
+    if (e.clientX < 24) {
+      startX = e.clientX; startY = e.clientY; tracking = true;
+    }
+  }, { passive: true });
+  document.addEventListener('pointerup', e => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = e.clientX - startX;
+    const dy = Math.abs(e.clientY - startY);
+    if (dx > 70 && dy < 60) {
+      const cur = Router.current();
+      if (cur.page !== 'home' && cur.page !== 'boot' && cur.page !== 'lock') Router.pop();
+    }
+  }, { passive: true });
+  void vp;
+})();
+
+/* ---------------------------------------------------------------
+   11. 渲染主循环
+   --------------------------------------------------------------- */
+function renderStatusBar() {
+  const d = sysNow();
+  const el = $('#sb-time');
+  if (el) el.textContent = fmtHM(d);
+}
+
+function render() {
+  const route = Router.current();
+  const vp = $('#viewport');
+  if (!vp) return;
+
+  document.documentElement.setAttribute('data-theme', state.theme);
+  document.body.setAttribute('data-screen', route.page);
+
+  let def;
+  try {
+    if (route.page === 'simpleApp') {
+      def = simpleAppPage(route.params.id);
+    } else if (PAGES[route.page]) {
+      def = PAGES[route.page](route.params || {});
+    } else {
+      def = PAGES.home();
+    }
+  } catch (err) {
+    console.error(err);
+    def = {
+      html: `<div class="page"><div class="page-body"><div class="error-page">
+        <div style="font-size:44px;">⚠️</div>
+        <div class="bold">页面渲染出错</div>
+        <div class="txt-s txt-2 wrap">${esc(String(err && err.message || err))}</div>
+        <button class="btn" data-action="home">返回桌面</button>
+      </div></div></div>`
+    };
+  }
+
+  vp.innerHTML = def.html;
+  if (def.mount) {
+    try { def.mount(vp, route.params || {}); }
+    catch (e) { console.error(e); }
+  }
+  renderStatusBar();
+  CursorGuide.hide();
+}
+
+/* 时钟刷新 */
+setInterval(() => {
+  renderStatusBar();
+  const big = document.getElementById('clock-big');
+  if (big) big.textContent = fmtHM(sysNow());
+  const sw = window.__sw;
+  if (sw) {
+    const el = document.getElementById('stopwatch');
+    if (el) {
+      const total = sw.acc + (sw.running ? Date.now() - sw.t0 : 0);
+      const s = Math.floor(total / 1000);
+      el.textContent = pad2(Math.floor(s / 60)) + ':' + pad2(s % 60) + '.' + Math.floor((total % 1000) / 100);
+    }
+  }
+}, 500);
+
+/* 仿 bug：时间偶发回跳 1 分钟再恢复 */
+setInterval(() => {
+  if (!state.settings.bugEnabled || !state.settings.bugTime) return;
+  if (Math.random() > 0.12) return;
+  const el = $('#sb-time');
+  if (!el) return;
+  const real = fmtHM(sysNow());
+  const d = sysNow();
+  d.setMinutes(d.getMinutes() - 1);
+  el.textContent = fmtHM(d);
+  setTimeout(() => { const e2 = $('#sb-time'); if (e2) e2.textContent = real; }, 900);
+}, 22000);
+
+/* ---------------------------------------------------------------
+   12. 初始化
+   --------------------------------------------------------------- */
+function init() {
+  const loaded = Store.load();
+  if (loaded) {
+    state = loaded;
+    if (state.route[state.route.length - 1].page === 'boot') {
+      state.route = [{ page: 'lock', params: {} }];
+    }
+  } else {
+    state = freshState();
+  }
+  document.documentElement.setAttribute('data-theme', state.theme);
+  renderStatusBar();
+  render();
+
+  // 若已解锁并回到桌面，检查待触发的剧情
+  if (flag('invited') && !flag('grp1msgs')) {
+    // 等待玩家进入群聊
+  }
+}
+
+/* 暴露补丁扩展 API */
+window.GameAPI = {
+  registerApp(app) { registerApp(app); },
+  registerStory(nodes) { Object.assign(STORY, nodes); },
+  patchData(patch) { deepMerge(DATA, patch); },
+  getState() { return state; },
+  setState(s) { state = migrate(s); save(); render(); },
+  get DATA() { return DATA; },
+  get STORY() { return STORY; },
+  get AppRegistry() { return AppRegistry; },
+  get Router() { return Router; },
+  get Store() { return Store; },
+  toast(msg) { Toast.show(msg); },
+  render() { render(); }
+};
+
+function deepMerge(target, src) {
+  Object.keys(src || {}).forEach(k => {
+    const v = src[k];
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      if (!target[k] || typeof target[k] !== 'object') target[k] = {};
+      deepMerge(target[k], v);
+    } else {
+      target[k] = v;
+    }
+  });
+  return target;
+}
+
+/* 注册全部 APP 到 AppRegistry（便于补丁查询） */
+APP_LIST.forEach(a => {
+  registerApp({
+    id: a.id,
+    name: a.name,
+    icon: a.icon,
+    dock: DOCK_APPS.indexOf(a.id) >= 0,
+    hidden: false,
+    render() { return Router.push('simpleApp', { id: a.id }); }
+  });
+});
+registerApp({ id: 'messages', name: '消息', icon: '💬', dock: true, render() { Router.push('messages'); } });
+registerApp({ id: 'campus', name: '校园通', icon: '🎓', dock: true, render() { Router.push('campus'); } });
+registerApp({ id: 'forum', name: '校园论坛', icon: '📋', render() { Router.push('forum'); } });
+registerApp({ id: 'rules', name: '规则中心', icon: '📕', render() { Router.push('rules'); } });
+registerApp({ id: 'weather', name: '天气', icon: '🌨️', render() { Router.push('weather'); } });
+registerApp({ id: 'access', name: '门禁', icon: '🚪', render() { Router.push('access'); } });
+registerApp({ id: 'memos', name: '备忘录', icon: '📝', render() { Router.push('memos'); } });
+registerApp({ id: 'settings', name: '设置', icon: '⚙️', render() { Router.push('settings'); } });
+
+/* 启动 */
+try {
+  init();
+} catch (e) {
+  console.error(e);
+  const vp = document.getElementById('viewport');
+  if (vp) {
+    vp.innerHTML = `<div class="page"><div class="page-body"><div class="error-page">
+      <div style="font-size:44px;">⚠️</div>
+      <div class="bold">初始化失败</div>
+      <div class="txt-s txt-2 wrap">${esc(String(e && e.message || e))}</div>
+      <button class="btn" onclick="location.reload()">重新加载</button>
+    </div></div></div>`;
+  }
+}
+</script>
+<script src="story-patch.js"></script>
+<script src="story-extension.js"></script>
+<script src="story-speed.js"></script>
+<script src="story-storyline.js"></script>
+<script src="story-extension-2.js"></script>
+<script src="story-fix.js"></script>
+</body>
+</html>
